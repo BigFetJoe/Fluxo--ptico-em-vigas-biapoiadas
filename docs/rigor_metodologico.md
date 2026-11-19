@@ -117,3 +117,44 @@ com precisão de 1 px. Se o artigo estuda "os dois limites do Canny", há dois c
 
 Os dois caminhos deixam o artigo mais forte, porque mostram quanto a precisão sub-pixel
 contribui para o erro final.
+
+**Decisão (2026-11-19):** o Canny entra como **opção**, ao lado do Sobel atual, com três
+modos selecionáveis: `Sobel + parábola`, `Canny + parábola` e `Canny puro (1 px)`. O tipo de
+detector pode então ser um fator da análise.
+
+Cuidados para o Canny ser comparável:
+- O Canny do OpenCV aplica o seu próprio Sobel (`apertureSize`) e usa a magnitude
+  |∇I| (x e y), enquanto o detector atual usa só ∂I/∂y. Os limiares dos dois **não estão na
+  mesma escala**; não comparar valores numéricos de limiar entre detectores.
+- Informar o blur aplicado antes do Canny (o OpenCV não suaviza internamente).
+- O Canny pode devolver mais de uma borda por coluna; o critério "primeira borda de cima
+  para baixo" precisa ser o mesmo nos dois detectores.
+
+## 8. Outras fontes de erro e cuidados
+
+- **Cintilação da iluminação.** Lâmpadas ligadas à rede de 60 Hz variam de intensidade a
+  120 Hz. A 440 fps isso aparece no vídeo e pode deslocar a borda detectada, gerando um pico
+  espúrio em 120 Hz (ou no seu alias). Verificar o espectro de um trecho com a viga parada;
+  se houver pico, usar iluminação contínua (LED DC) ou citar e excluir a faixa.
+- **Movimento da câmera.** Vibração do tripé ou do piso aparece como deslocamento comum a
+  todas as colunas. Rastrear uma borda **fixa** da cena (apoio, régua) no mesmo vídeo e
+  subtraí-la. Isso também serve de medida do piso de ruído do método.
+- **Borrão de movimento.** Com exposição de 1876 µs, a viga anda `v·t_exp` durante a
+  captura. Estimar `v_max = 2π·f·A` e comparar com o tamanho do pixel; se o borrão passar de
+  ~0,1 px, ele afeta a precisão sub-pixel e deve ser discutido.
+- **Compressão do vídeo.** H.264 descarta detalhe fino e cria blocos, o que afeta
+  justamente a escala sub-pixel. Gravar ao menos um ensaio sem perdas (ou com alta taxa de
+  bits) e comparar, ou citar como limitação.
+- **Parâmetros que mudam de significado com a resolução.** Ao reduzir a imagem, um `step`
+  de 2 px e um limiar de gradiente fixo passam a significar outra coisa fisicamente
+  (espaçamento em mm maior; gradiente com outra magnitude). Sem normalizar, o efeito da
+  "resolução" fica misturado com o desses parâmetros. Expressar o passo em mm e os limiares
+  em relação ao contraste medido da borda (ex.: fração do gradiente máximo).
+- **Estatística dos resultados.** Na varredura fatorial, uma ANOVA (ou modelo linear com
+  interações) diz quais parâmetros e interações são significativos; reportar o tamanho de
+  efeito (η²), não só o p-valor.
+- **Custo computacional.** Tempo de processamento é uma resposta útil para quem vai usar o
+  método: uma fronteira de Pareto erro × tempo mostra as configurações que valem a pena.
+- **Ruído do método (piso).** Um vídeo da viga **parada** dá a incerteza mínima do
+  deslocamento medido (desvio padrão das posições). Bom para reportar resolução efetiva em
+  mm e para definir o menor deslocamento detectável.

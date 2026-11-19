@@ -76,9 +76,12 @@ Meta: < 10 s para o mesmo vídeo, com o teste de regressão passando.
 - ⬜ **Expor os parâmetros do detector**, hoje fixos no código: limiar de gradiente, kernel e
   sigma do blur, `ksize` do Sobel, passo entre colunas (`step`), janela e ordem do
   Savitzky-Golay.
-- ⬜ **Detector Canny** como opção, com **limiar baixo e limiar alto** (ver
-  [rigor metodológico §7](docs/rigor_metodologico.md#7-detector-de-borda-sobel--canny)):
-  Canny para localizar a borda + refinamento sub-pixel no gradiente.
+- ⬜ **Detector Canny como opção** (decidido em 2026-11-19), com **limiar baixo e limiar
+  alto**: o Canny localiza a borda (histerese com os dois limiares) e a interpolação
+  parabólica no |gradiente| refina a posição para sub-pixel. O detector Sobel atual continua
+  disponível. Seletor de detector na interface: `Sobel + parábola` · `Canny + parábola` ·
+  `Canny puro (1 px)`. Ter os três permite medir no artigo quanto o refinamento sub-pixel
+  contribui para o erro (ver [rigor §7](docs/rigor_metodologico.md#7-detector-de-borda-sobel--canny)).
 - ⬜ **Resolução:** fator de redução da imagem (`cv2.resize`, `INTER_AREA`), com o fator de
   escala mm/px ajustado automaticamente.
 - ⬜ Escolha da pasta de saída (hoje fixa em `./frames_saida`).
@@ -109,15 +112,58 @@ Meta: < 10 s para o mesmo vídeo, com o teste de regressão passando.
   de cada parâmetro.
 - ⬜ Aba "Sensibilidade" na GUI para configurar faixas e disparar a varredura.
 
+## Rigor metodológico (transversal) ⬜
+
+Itens que fortalecem o artigo. Cada um indica em que fase entra; a justificativa completa
+está em [docs/rigor_metodologico.md](docs/rigor_metodologico.md) (§ entre parênteses).
+
+### Referência e métricas
+- ⬜ **Vídeo sintético** de viga com deslocamento conhecido como "viga perfeita" — erro
+  absoluto exato (§1) · *Fase 4*
+- ⬜ **Acelerômetro + modelo Euler-Bernoulli** como referências dos vídeos reais (§1) · *Fase 4*
+- ⬜ **MAC** da forma modal, além do R² (§2) · *Fase 1*
+- ⬜ **Ajuste teórico com `L` e origem fixos** pelas posições dos apoios; hoje `L` e `φ` livres
+  inflam o R² (§2) · *Fase 1*
+- ⬜ Métricas de qualidade por execução: EVR, SNR do pico, % de pontos interpolados (§2) · *Fase 3*
+
+### Processamento de sinal
+- ⬜ **Janela de Hann + interpolação do pico** da FFT; reportar Δf = fs/N (§3) · *Fase 1*
+- ⬜ **Remover tendência linear** (`detrend`) antes da FFT (§3) · *Fase 1*
+- ⬜ Discutir **aliasing** da subamostragem (sem filtro anti-aliasing) e corrigir o eixo (B-11) (§3) · *Fase 1*
+- ⬜ Deixar explícito que, com shaker, o pico é a **frequência de excitação**; para a natural,
+  usar decaimento livre ou varredura (§3) · *ensaios / texto*
+- ⬜ Conferir e registrar a **fonte do fps** (câmera × contêiner MP4) (§3) · *Fase 3*
+- ⬜ Verificar picos de **cintilação da iluminação** (120 Hz na rede de 60 Hz) no espectro (§8) · *Fase 1*
+
+### Desenho do experimento
+- ⬜ **Protocolo definido antes de rodar**: parâmetros, faixas, métricas e critério de "ótimo" (§4) · *Fase 4*
+- ⬜ **Fatorial** (resolução × limiar baixo × limiar alto) + **Sobol/Morris** com LHS (§4) · *Fase 4*
+- ⬜ **Repetições**: média ± desvio e IC entre as 2 tomadas × 6 posições; ANOVA com tamanho de efeito (§4, §8) · *Fase 4*
+- ⬜ **Resolução física × digital**: 3 distâncias de câmera contra `cv2.resize` (§4) · *Fase 4*
+- ⬜ **Parâmetros em unidades físicas ou normalizadas** ao reduzir a resolução (passo em mm,
+  limiares relativos ao contraste), para não confundir efeitos (§8) · *Fase 3*
+- ⬜ **Custo computacional como resposta**: fronteira de Pareto erro × tempo (§8) · *Fase 4*
+
+### Incertezas e fontes de erro
+- ⬜ **Propagar incerteza da escala** mm/px (§5) · *Fase 3*
+- ⬜ **Perspectiva/distorção de lente**: calibração com tabuleiro ou justificativa (§5) · *ensaios*
+- ⬜ **Critério de exclusão de colunas** por confiabilidade, reportando quantas saíram (§5) · *Fase 3*
+- ⬜ Medir o **viés sub-pixel** (*pixel-locking*) com o sintético (§5) · *Fase 4*
+- ⬜ **Movimento da câmera/tripé**: subtrair o deslocamento de uma referência fixa da cena (§8) · *Fase 3*
+- ⬜ **Borrão de movimento**: comparar velocidade da viga × tempo de exposição (1876 µs) (§8) · *texto*
+- ⬜ **Compressão do vídeo** (H.264 com perdas) como fonte de erro sub-pixel (§8) · *ensaios / Fase 4*
+- ⬜ **Piso de ruído do método**: vídeo da viga parada → menor deslocamento detectável em mm (§8) · *ensaios*
+
+### Reprodutibilidade
+- ⬜ `metadados.json` por execução (parâmetros, fps, escala, commit, versões, tempo) (§6) · *Fase 3*
+- ⬜ Versões fixadas, tag do commit do artigo, script único das figuras, dados com DOI (§6) · *Fase 5*
+
 ## Fase 5 — Artigo ⬜
 
 - ⬜ Script único que regenera todas as figuras e tabelas do artigo.
 - ⬜ Fixar versões das dependências e marcar o commit usado (tag `v1.0-artigo`).
 - ⬜ Publicar dados (Zenodo, com DOI) e citar código e dados.
-- ⬜ Itens de [rigor metodológico](docs/rigor_metodologico.md): janela + interpolação de pico
-  na FFT, `L` fixo pelos apoios no ajuste teórico, critério de exclusão de colunas,
-  propagação de incerteza da escala, discussão de aliasing e vibração forçada, comparação
-  resolução física (distância da câmera) × digital.
+- ⬜ Fechar os itens pendentes de **Rigor metodológico** acima.
 
 ## Ideias futuras
 
