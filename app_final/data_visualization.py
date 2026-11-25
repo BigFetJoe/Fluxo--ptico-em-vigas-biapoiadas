@@ -1,4 +1,5 @@
 import os
+import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
@@ -42,15 +43,20 @@ def plot_data_integrity(df: pd.DataFrame, pasta_saida: str):
     print(f"Gráfico salvo em: {caminho_html}")
 
 
-def plot_natural_frequency(df: pd.DataFrame, fps: float, pasta_saida: str, video_name: str = ""):
+def plot_natural_frequency(df: pd.DataFrame, fps: float, pasta_saida: str, video_name: str = "", info: dict = None):
     """
-    Gera um gráfico do domínio das frequências (Espectro FFT) indicando 
+    Gera um gráfico do domínio das frequências (Espectro FFT) indicando
     o pico ressonante fundamental calculado em structural_modal_analysis.py.
+    Retorna a frequência fundamental (Hz). 'info' recebe as métricas de
+    calcular_frequencia_natural (EVR, fs efetiva, Δf).
     """
-    freq_fundamental_hz, frequencias_hz, espectro_magnitude = sma.calcular_frequencia_natural(df, fps, video_name)
-    
+    if info is None:
+        info = {}
+    freq_fundamental_hz, frequencias_hz, espectro_magnitude = sma.calcular_frequencia_natural(df, fps, video_name, info)
+    fs = info.get('fs_efetiva_hz', fps)
+
     if len(frequencias_hz) == 0 or len(espectro_magnitude) == 0:
-        return
+        return 0.0
         
     fig = go.Figure()
     
@@ -81,12 +87,13 @@ def plot_natural_frequency(df: pd.DataFrame, fps: float, pasta_saida: str, video
         title="Espectro de Frequência (FFT) - Identificação Modal",
         xaxis_title="Frequência (Hz)",
         yaxis_title="Magnitude",
-        xaxis_range=[0, fps/2.0] # Até Nyquist limit
+        xaxis_range=[0, fs/2.0] # Até o Nyquist da amostragem efetiva
     )
-    
+
     caminho_html = os.path.join(pasta_saida, "frequencia_natural_FFT.html")
     fig.write_html(caminho_html)
     print(f"Gráfico salvo em: {caminho_html}")
+    return float(freq_fundamental_hz)
 
 
 def plot_modal_shape(df: pd.DataFrame, pasta_saida: str, video_name: str = ""):
@@ -94,15 +101,21 @@ def plot_modal_shape(df: pd.DataFrame, pasta_saida: str, video_name: str = ""):
     Gera uma exibição em 2D do formato deformado da viga (Forma Modal).
     Mostra a linha azul com a amplitude maxima e uma linha pontilhada verde 
     indicando a curva teórica esperada (esperado perfeito), junto do R².
+    Retorna {'r2': float, 'forma_modal_mm': np.ndarray, 'posicao_x_pixels': np.ndarray}.
     """
     forma_df = sma.extrair_forma_modal(df, video_name)
     forma_suavizada_df = sma.suavizar_forma_modal(forma_df)
-    
+
     # Gerar a curva teórica e calcular o R2 (Para a viga Biapoiada)
     forma_suavizada_df, r2_score = sma.ajustar_curva_teorica(forma_suavizada_df)
-    
+
     if forma_suavizada_df.empty:
-        return
+        return {'r2': 0.0, 'forma_modal_mm': np.array([]), 'posicao_x_pixels': np.array([])}
+    resultado = {
+        'r2': float(r2_score),
+        'forma_modal_mm': forma_suavizada_df['modal_amplitude_mm'].to_numpy(dtype=float),
+        'posicao_x_pixels': forma_suavizada_df['posicao_x_pixels'].to_numpy(dtype=float),
+    }
         
     fig = go.Figure()
     
@@ -176,4 +189,5 @@ def plot_modal_shape(df: pd.DataFrame, pasta_saida: str, video_name: str = ""):
     caminho_html = os.path.join(pasta_saida, "forma_modal.html")
     fig.write_html(caminho_html)
     print(f"Gráfico salvo em: {caminho_html}")
+    return resultado
 

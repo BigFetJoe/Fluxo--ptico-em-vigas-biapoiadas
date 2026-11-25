@@ -77,15 +77,33 @@ Na janela:
 
 > ⚠️ Cada execução **apaga** a subpasta de saída do vídeo antes de começar.
 
-### Teste de fumaça (sem GUI)
+> ⚠️ Os vídeos MP4 do projeto declaram 200 fps no arquivo, mas foram gravados a 440 fps.
+> Deixar o campo FPS vazio nesses vídeos dá frequências erradas.
 
-Processa `vídeos exemplo para reunião/1a freq.mp4` (na raiz do projeto, fora do repo) e
-confere se todas as saídas foram geradas:
+## Testes e desempenho
+
+Instale as dependências de desenvolvimento (`pytest`):
 
 ```powershell
-cd app_final
-..\.venv\Scripts\python -X utf8 test_headless.py [caminho_do_video]
+.venv\Scripts\pip install -r requirements-dev.txt
 ```
+
+Todos os comandos abaixo rodam de dentro de `app_final/`.
+
+| Comando | O que faz | Tempo |
+|---|---|---|
+| `..\.venv\Scripts\python -X utf8 -m pytest -m "not lento"` | Testes unitários: detector com bordas sintéticas sub-pixel, análise modal com sinais sintéticos | ~2 s |
+| `..\.venv\Scripts\python -X utf8 -m pytest` | Os unitários + regressão ponta a ponta | ~20 s |
+| `..\.venv\Scripts\python -X utf8 regressao.py` | Compara o pipeline com os valores de ouro (`tests/referencia_regressao.json`) | ~15 s |
+| `..\.venv\Scripts\python -X utf8 benchmark.py -n 3` | Tempo por etapa (mediana de 3); `--registrar --nota "..."` grava em `benchmarks/historico.csv` | ~45 s |
+| `..\.venv\Scripts\python -X utf8 test_headless.py` | Teste de fumaça com `1a freq.mp4` | ~1 min |
+
+**Regra para mudanças no código:** `regressao.py` tem de passar. Se a mudança alterar os
+resultados de propósito (ex.: um método novo), regrave a referência com
+`regressao.py --gravar` e explique o motivo no commit.
+
+Os testes de regressão e de fumaça usam vídeos que ficam fora do repositório (raiz do
+projeto); sem eles, são pulados.
 
 ## Estrutura do repositório
 
@@ -97,10 +115,14 @@ app_final/                  aplicativo
   data_extraction.py        detector de borda sub-pixel e série temporal
   structural_modal_analysis.py  SVD, FFT, forma modal, ajuste teórico
   data_visualization.py     gráficos Plotly e exportação XLSX
+  regressao.py              teste de regressão numérica (valores de ouro)
+  benchmark.py              tempo por etapa do pipeline
   test_headless.py          teste de fumaça
+  tests/                    testes pytest + referência da regressão
+benchmarks/historico.csv    histórico de desempenho por commit
 docs/                       documentação técnica e notas metodológicas
 ROADMAP.md                  plano de desenvolvimento
-requirements.txt
+requirements.txt            dependências (requirements-dev.txt: + pytest)
 ```
 
 Vídeos e resultados **não** são versionados (são grandes): ficam fora deste repositório.

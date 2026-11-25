@@ -42,23 +42,38 @@ def main():
         total_videos = len(video_paths)
         erros = []
 
+        resumos = []
+
         for i, video_path in enumerate(video_paths):
             try:
                 janela.after(0, lambda idx=i+1, tot=total_videos: btn.config(text=f"Processando {idx}/{tot}..."))
                 video_basename = os.path.splitext(os.path.basename(video_path))[0]
                 pasta_saida = os.path.join(base_pasta_saida, video_basename)
 
-                tll.ler_vibracoes(video_path, pasta_saida, taxa, fps_video, morsa_dict, escala_dict, segundos_iniciais)
+                # Status vai para o console; a UI só é tocada via janela.after (thread-safe)
+                resultado = tll.ler_vibracoes(video_path, pasta_saida, taxa, fps_video, morsa_dict, escala_dict,
+                                              segundos_iniciais, status_cb=print)
+                for err in resultado['erros']:
+                    erros.append((os.path.basename(video_path), err))
+                if resultado['freq_hz'] is not None:
+                    evr = resultado['evr_pct']
+                    r2 = resultado['r2']
+                    resumos.append(
+                        f"- {os.path.basename(video_path)}: f = {resultado['freq_hz']:.2f} Hz"
+                        + (f", EVR = {evr:.1f}%" if evr is not None else "")
+                        + (f", R² = {r2:.4f}" if r2 is not None else "")
+                        + f" ({resultado['tempos_s']['total']:.0f} s)")
             except Exception as e:
                 print(f"Erro ao processar {video_path}: {e}")
                 erros.append((os.path.basename(video_path), str(e)))
 
         # Conclusão
+        txt_resumo = ("\n\nResultados:\n" + "\n".join(resumos)) if resumos else ""
         if not erros:
-            janela.after(0, lambda: messagebox.showinfo("Concluído", f"Processamento de {total_videos} vídeo(s) finalizado com sucesso!\nSalvos em:\n{base_pasta_saida}"))
+            janela.after(0, lambda: messagebox.showinfo("Concluído", f"Processamento de {total_videos} vídeo(s) finalizado com sucesso!{txt_resumo}\n\nSalvos em:\n{base_pasta_saida}"))
         else:
             msg_erros = "\n".join([f"- {v}: {err}" for v, err in erros])
-            janela.after(0, lambda: messagebox.showwarning("Concluído com Erros", f"Processamento finalizado, mas houve {len(erros)} erro(s):\n{msg_erros}\n\nDemais arquivos salvos em:\n{base_pasta_saida}"))
+            janela.after(0, lambda: messagebox.showwarning("Concluído com Erros", f"Processamento finalizado, mas houve {len(erros)} erro(s):\n{msg_erros}{txt_resumo}\n\nDemais arquivos salvos em:\n{base_pasta_saida}"))
             
         janela.after(0, lambda: btn.config(state=tk.NORMAL, text="Extrair dados"))
 

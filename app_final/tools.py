@@ -2,7 +2,7 @@ import cv2
 import os
 import numpy as np
 import shutil
-from tkinter import messagebox
+import time
 
 # Funções de limpeza
 def limpar_pasta(pasta):
@@ -254,13 +254,15 @@ def calcular_escala(video_path, escala_dict, pasta_saida=None):
         print("Calibração de Escala falhou: Não foi possível detectar bordas sup/inf na área escolhida. Fator 1.0")
         return 1.0
 
-def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict=None, escala_dict=None, segundos_iniciais=0.0):
+def _status_padrao(msg):
+    print(msg)
+
+
+def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict=None, escala_dict=None,
+                  segundos_iniciais=0.0, status_cb=None):
     """
-    Nova implementação de ler_vibracoes:
-    - Lê o vídeo frame a frame.
-    - Processa em memória (sem salvar frames intermediários).
-    - Acumula dados físicos (TimeMatrix).
-    - Salva CSV de dados e (opcionalmente) imagens de visualização.
+    Lê o vídeo frame a frame, processa em memória, acumula a série temporal, exporta CSVs
+    e gera os gráficos.
 
     segundos_iniciais: quantos segundos do início do vídeo descartar antes de começar
     a coletar dados (útil para remover transientes de acomodação ou a mão do operador
@@ -268,31 +270,46 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
     deslocado — a FFT/SVD dependem do intervalo de amostragem, não da origem — e o seek
     do "frame de maior deflexão" continua apontando para o frame correto do vídeo.
 
-    #to-do:
-    adicionar widget pra FPS manual, ou então tentar fazer com que o app leia o FPS. mas por garantia existir o manual.
+    status_cb: função chamada com mensagens de status (texto). Padrão: print. A GUI passa
+    uma função que agenda a atualização na thread do Tk (nunca chamar o Tk daqui: esta
+    função roda numa thread de trabalho).
 
+    Retorna um dicionário com os parâmetros efetivos, os resultados numéricos
+    (frequência, EVR, R², forma modal, matriz de deslocamentos), os tempos por etapa (s)
+    e a lista de erros não fatais (ex.: falha num gráfico).
     """
+    status = status_cb or _status_padrao
+    tempos = {}
+    erros = []
+    t_total = time.perf_counter()
+
     # 1. Preparação
     if not caminho_video:
         raise ValueError("Caminho do vídeo não especificado.")
-    
+
     limpar_pasta(pasta_saida)
     os.makedirs(pasta_saida, exist_ok=True)
-    
+
     cap = cv2.VideoCapture(caminho_video)
     if not cap.isOpened():
         raise IOError(f"Não foi possível abrir o vídeo: {caminho_video}")
 
-    if fps_video > 0: # checa a entrada do usuário na UI 
+    fps_conteiner = cap.get(cv2.CAP_PROP_FPS)
+    if fps_video > 0:  # entrada manual da UI
         fps = fps_video
+        fonte_fps = "manual"
     else:
-        fps = cap.get(cv2.CAP_PROP_FPS)
-        if fps <= 0: fps = 30.0 # Fallback 
+        fps = fps_conteiner
+        fonte_fps = "contêiner"
+        if fps <= 0:
+            fps = 30.0  # Fallback
+            fonte_fps = "padrão (30)"
 
-    
+    t0 = time.perf_counter()
     fator_escala = 1.0
     if escala_dict is not None:
         fator_escala = calcular_escala(caminho_video, escala_dict, pasta_saida)
+    tempos['calibracao_escala'] = time.perf_counter() - t0
 
     # Quantos frames iniciais descartar (corte dos primeiros segundos)
     frame_inicial = 0
@@ -303,13 +320,17 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
     extractor = de.VibrationTimeSeries(fps=fps, scale_factor=fator_escala)
 
     msg_corte = f"\nCorte inicial: {segundos_iniciais:.2f}s ({frame_inicial} frames)" if frame_inicial > 0 else ""
-    messagebox.showinfo("Status", f"Iniciando processamento: {caminho_video}\n@ {fps:.2f} FPS\nEscala: {fator_escala:.4f} mm/px{msg_corte}")
+    status(f"Iniciando processamento: {caminho_video}\n@ {fps:.2f} FPS ({fonte_fps})\n"
+           f"Escala: {fator_escala:.4f} mm/px{msg_corte}")
 
     frame_idx = 0
     saved_count = 0
+    t_leitura = t_deteccao = t_acumulo = t_jpg = 0.0
 
     while True:
+        t0 = time.perf_counter()
         ret, frame = cap.read()
+        t_leitura += time.perf_counter() - t0
         if not ret:
             break
 
@@ -320,70 +341,138 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
 
         # Processar apenas a cada 'taxa_extracao' frames
         if frame_idx % taxa_extracao == 0:
-            # Converter para grayscale
+            t0 = time.perf_counter()
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-            
-            # Pipeline de extração
             pontos, img_vis = processar_frame(gray, ROI_dict)
-            
-            # Armazenar dados
-            # pontos é um np.array [[x, y], ...], converter para lista de tuplas
+            t1 = time.perf_counter()
+            t_deteccao += t1 - t0
+
+            # pontos é uma lista [(x, y), ...]
             lista_pontos = [(float(p[0]), float(p[1])) for p in pontos]
             extractor.add_frame(frame_idx, lista_pontos)
+            t2 = time.perf_counter()
+            t_acumulo += t2 - t1
 
-            # Salvar imagem de visualização (opcional, mas bom para feedback visual)
-            # Para não lotar o disco, podemos salvar apenas visualizações processadas
+            # Imagem de visualização (feedback visual)
             nome_arquivo = f"proc_{saved_count:05d}.jpg"
             caminho_img = os.path.join(pasta_saida, nome_arquivo)
             smart_imwrite(caminho_img, img_vis)
-            
-            saved_count += 1    
+            t_jpg += time.perf_counter() - t2
+
+            saved_count += 1
 
         frame_idx += 1
 
     cap.release()
+    tempos.update(leitura_video=t_leitura, deteccao_borda=t_deteccao,
+                  acumulo_serie=t_acumulo, jpg_visualizacao=t_jpg)
 
     # 2. Exportar Dados
+    t0 = time.perf_counter()
     csv_path = os.path.join(pasta_saida, "dados_vibracao.csv")
     extractor.save_csv(csv_path)
-    
+    tempos['csv_longo'] = time.perf_counter() - t0
+
+    t0 = time.perf_counter()
     csv_matrix_path = os.path.join(pasta_saida, "matriz_deslocamentos.csv")
     extractor.save_matrix_csv(csv_matrix_path)
-    
-    # 3. Gerar Gráficos e Salvar Frame de Maior Deflexão
+    tempos['csv_matriz'] = time.perf_counter() - t0
+
+    t0 = time.perf_counter()
     df = extractor.to_dataframe()
-    try:
-        import data_visualization as dv
-        import structural_modal_analysis as sma
-        
-        # Encontra temporariamente o instante de maior deformação bruta apenas para a extração do JPG
+    tempos['serie_dataframe'] = time.perf_counter() - t0
+
+    resultado = {
+        'video': caminho_video,
+        'fps': float(fps),
+        'fonte_fps': fonte_fps,
+        'fps_conteiner': float(fps_conteiner),
+        'taxa_extracao': int(taxa_extracao),
+        'segundos_iniciais': float(segundos_iniciais or 0.0),
+        'roi': dict(ROI_dict) if ROI_dict else None,
+        'escala': dict(escala_dict) if escala_dict else None,
+        'fator_escala_mm_px': float(fator_escala),
+        'n_frames_processados': int(saved_count),
+        'n_colunas': 0,
+        'freq_hz': None,
+        'evr_pct': None,
+        'fs_efetiva_hz': None,
+        'delta_f_hz': None,
+        'r2': None,
+        'forma_modal_mm': None,
+        'matriz_deslocamentos': None,
+        'tempos_s': tempos,
+        'erros': erros,
+    }
+
+    # 3. Gerar Gráficos e Salvar Frame de Maior Deflexão
+    import data_visualization as dv
+
+    matriz_df = None
+    if df.empty:
+        erros.append("Nenhuma borda detectada: série temporal vazia (verifique a ROI e o limiar).")
+    else:
         matriz_df = df.pivot(index='time_sec', columns='posicao_x_pixels', values='displacement_mm')
-        matriz_df = matriz_df.interpolate(method='linear', axis=0).bfill(axis=0).ffill(axis=0).fillna(0.0)
-        soma_deflexoes = matriz_df.abs().sum(axis=1)
-        
-        if not soma_deflexoes.empty:
-            tempo_max = soma_deflexoes.idxmax()
-            frame_max_idx = int(round(tempo_max * fps))
-            
-            cap_max = cv2.VideoCapture(caminho_video)
-            cap_max.set(cv2.CAP_PROP_POS_FRAMES, frame_max_idx)
-            ret_max, frame_raw = cap_max.read()
-            if ret_max:
-                gray_raw = cv2.cvtColor(frame_raw, cv2.COLOR_BGR2GRAY)
-                pts_max, img_vis_max = processar_frame(gray_raw, ROI_dict)
-                caminho_max = os.path.join(pasta_saida, "frame_maior_deflexao.jpg")
-                smart_imwrite(caminho_max, img_vis_max)
-                print(f"Frame de maior deflexão visual ({frame_max_idx} - {tempo_max:.3f}s) salvo separadamente.")
-            cap_max.release()
+        resultado['matriz_deslocamentos'] = matriz_df.to_numpy(dtype=float)
+        resultado['n_colunas'] = int(matriz_df.shape[1])
 
-        # O mathematical SVD computation happens internally inside these plots
-        video_name = os.path.basename(caminho_video)
-        dv.plot_data_integrity(df, pasta_saida)
-        dv.plot_natural_frequency(df, fps, pasta_saida, video_name)
-        dv.plot_modal_shape(df, pasta_saida, video_name)
+    t0 = time.perf_counter()
+    try:
+        if matriz_df is not None:
+            # Instante de maior deformação bruta, apenas para a extração do JPG
+            matriz_cheia = matriz_df.interpolate(method='linear', axis=0).bfill(axis=0).ffill(axis=0).fillna(0.0)
+            soma_deflexoes = matriz_cheia.abs().sum(axis=1)
+            if not soma_deflexoes.empty:
+                tempo_max = soma_deflexoes.idxmax()
+                frame_max_idx = int(round(tempo_max * fps))
+                cap_max = cv2.VideoCapture(caminho_video)
+                cap_max.set(cv2.CAP_PROP_POS_FRAMES, frame_max_idx)
+                ret_max, frame_raw = cap_max.read()
+                if ret_max:
+                    gray_raw = cv2.cvtColor(frame_raw, cv2.COLOR_BGR2GRAY)
+                    pts_max, img_vis_max = processar_frame(gray_raw, ROI_dict)
+                    caminho_max = os.path.join(pasta_saida, "frame_maior_deflexao.jpg")
+                    smart_imwrite(caminho_max, img_vis_max)
+                    print(f"Frame de maior deflexão visual ({frame_max_idx} - {tempo_max:.3f}s) salvo separadamente.")
+                cap_max.release()
     except Exception as e:
-        print(f"Erro ao gerar gráficos/salvar max frame: {e}")
+        erros.append(f"Frame de maior deflexão: {e}")
+    tempos['frame_maior_deflexao'] = time.perf_counter() - t0
 
+    # Cada gráfico isolado: a falha de um não impede os outros, e todas são reportadas (B-13)
+    video_name = os.path.basename(caminho_video)
+    t0 = time.perf_counter()
+    try:
+        dv.plot_data_integrity(df, pasta_saida)
+    except Exception as e:
+        erros.append(f"Gráfico de integridade: {e}")
+    tempos['grafico_integridade'] = time.perf_counter() - t0
+
+    t0 = time.perf_counter()
+    try:
+        info_fft = {}
+        resultado['freq_hz'] = dv.plot_natural_frequency(df, fps, pasta_saida, video_name, info_fft)
+        resultado['evr_pct'] = info_fft.get('evr_pct')
+        resultado['fs_efetiva_hz'] = info_fft.get('fs_efetiva_hz')
+        resultado['delta_f_hz'] = info_fft.get('delta_f_hz')
+    except Exception as e:
+        erros.append(f"Frequência natural (FFT): {e}")
+    tempos['fft'] = time.perf_counter() - t0
+
+    t0 = time.perf_counter()
+    try:
+        forma = dv.plot_modal_shape(df, pasta_saida, video_name)
+        if forma is not None:
+            resultado['r2'] = forma['r2']
+            resultado['forma_modal_mm'] = forma['forma_modal_mm']
+    except Exception as e:
+        erros.append(f"Forma modal: {e}")
+    tempos['forma_modal'] = time.perf_counter() - t0
+
+    tempos['total'] = time.perf_counter() - t_total
+
+    for err in erros:
+        print(f"ERRO: {err}")
     print(f"Processamento concluído. {saved_count} frames processados.")
     print(f"Dados salvos em: {csv_path}")
-
+    return resultado

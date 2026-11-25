@@ -59,6 +59,15 @@ trecho do vão, é preciso mapear o x da imagem para a posição física no vão
   no contêiner MP4, que pode ser diferente (ex.: o vídeo `1a freq.mp4` declara 200 fps,
   enquanto os ensaios do dia 2 foram gravados a 440 fps). Conferir com os metadados da câmera
   e registrar a fonte do fps em cada execução.
+  *Verificado em 2026-11-25:* **todos** os vídeos do projeto declaram 200 fps no MP4,
+  inclusive os do dia 2, gravados a 440 fps. Usar o fps do arquivo daria frequências 2,2×
+  menores. Cada execução agora registra a fonte do fps (`manual`/`contêiner`) no resultado.
+- **Amplitude da forma modal.** A amplitude em mm é tirada do **máximo de uma única
+  amostra** de `U[:,0]`, o que a torna sensível a ruído e a picos isolados. Além disso, a
+  média temporal subtraída só é zero com número inteiro de ciclos; num teste com 45,45
+  ciclos a amplitude saiu 0,6 % alta. Alternativas: amplitude por RMS (`√2·σ`, menos
+  sensível a ruído), ajuste senoidal no tempo, ou cortar o sinal num número inteiro de
+  ciclos antes da SVD.
 - **Tendência.** Remover tendência linear (`detrend`) além da média, para evitar vazamento
   de baixa frequência por deriva da câmera ou da iluminação.
 
@@ -92,6 +101,10 @@ trecho do vão, é preciso mapear o x da imagem para a posição física no vão
 - **Precisão sub-pixel.** A interpolação parabólica tem viés conhecido (efeito *pixel-locking*:
   as estimativas se concentram perto de valores inteiros). Medir esse viés com o vídeo
   sintético; considerar ajuste gaussiano ou de centroide como alternativa.
+  *Primeira medida (2026-11-25, `tests/test_detector.py`):* numa borda ideal, sem ruído nem
+  borrão, o erro do detector Sobel + parábola fica em **≤ 0,015 px**, oscilando com a
+  posição dentro do pixel. É o limite inferior teórico do método; o erro real virá de
+  ruído, borrão, compressão e iluminação.
 
 ## 6. Reprodutibilidade
 

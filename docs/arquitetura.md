@@ -25,7 +25,11 @@ vermelho sobre o 1º frame):
 ### `tools.py`
 - `ler_vibracoes` — laço principal: lê frames, aplica corte inicial e subamostragem
   (`taxa_extracao`), recorta a ROI, detecta a borda, acumula em `VibrationTimeSeries`, grava
-  imagens de visualização, exporta CSVs e dispara os gráficos.
+  imagens de visualização, exporta CSVs e dispara os gráficos. Não toca no Tkinter (roda
+  numa thread de trabalho): o status sai por `status_cb`. Devolve um dicionário com os
+  parâmetros efetivos (incluindo a fonte do fps), os resultados (`freq_hz`, `evr_pct`, `r2`,
+  `forma_modal_mm`, `matriz_deslocamentos`), os tempos por etapa (`tempos_s`) e os erros
+  não fatais (`erros`).
 - `calcular_escala` — mede a altura em px entre a primeira e a última borda da região de
   calibração e devolve `h_mm / altura_px`.
 - `smart_imread` / `smart_imwrite` — I/O de imagem seguro para caminhos com acentos (via

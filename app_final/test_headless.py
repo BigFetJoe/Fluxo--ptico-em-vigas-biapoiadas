@@ -15,10 +15,6 @@ sys.path.insert(0, PASTA_APP)
 
 import tools as tll
 
-# tools.ler_vibracoes chama messagebox.showinfo; no modo headless isso abriria
-# uma janela Tk e travaria o teste. Substitui por print.
-tll.messagebox.showinfo = lambda titulo, msg: print(f"[{titulo}] {msg}")
-
 # Raiz do projeto = dois níveis acima de códigos/app_final
 RAIZ_PROJETO = os.path.abspath(os.path.join(PASTA_APP, "..", ".."))
 VIDEO_PADRAO = os.path.join(RAIZ_PROJETO, "vídeos exemplo para reunião", "1a freq.mp4")
@@ -42,7 +38,10 @@ def run_test(video_path=VIDEO_PADRAO):
         print(f"Processando vídeo: {video_path}")
         print(f"Saída: {output_path}")
 
-        tll.ler_vibracoes(video_path, output_path, taxa, fps_video=0, ROI_dict=roi_dict)
+        resultado = tll.ler_vibracoes(video_path, output_path, taxa, fps_video=0, ROI_dict=roi_dict)
+        if resultado['erros']:
+            print("FALHA: erros reportados pelo pipeline:", *resultado['erros'], sep="\n  ")
+            return False
 
         esperados = ["dados_vibracao.csv", "matriz_deslocamentos.csv",
                      "integridade_dados.html", "frequencia_natural_FFT.html",

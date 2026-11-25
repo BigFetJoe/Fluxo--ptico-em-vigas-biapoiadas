@@ -13,11 +13,30 @@ from sklearn.metrics import r2_score
 
 from typing import Tuple
 
-def calcular_frequencia_natural(df: pd.DataFrame, fps: float, video_name: str = "") -> Tuple[float, np.ndarray, np.ndarray]:
+def _taxa_amostragem(matriz_df: pd.DataFrame, fps: float) -> float:
+    """
+    Taxa de amostragem efetiva (Hz) a partir dos instantes da matriz.
+
+    Com taxa_extracao = N, as amostras estão espaçadas de N/fps, não de 1/fps; usar o fps
+    do vídeo direto na FFT escalaria o eixo de frequência por N (bug B-11). Usa a mediana
+    dos intervalos para tolerar eventuais buracos na grade temporal.
+    """
+    t = matriz_df.index.values.astype(float)
+    if len(t) > 1:
+        dt = float(np.median(np.diff(t)))
+        if dt > 0:
+            return 1.0 / dt
+    return float(fps)
+
+
+def calcular_frequencia_natural(df: pd.DataFrame, fps: float, video_name: str = "", info: dict = None) -> Tuple[float, np.ndarray, np.ndarray]:
     """
     Calcula a frequência natural fundamental (em Hz) utilizando a Transformada Rápida de Fourier (FFT)
     após agregação da matriz espaço-tempo com Decomposição em Valores Singulares (SVD).
     Retorna uma tupla contendo: (frequencia_fundamental_hz, frequencias_hz, espectro_magnitude)
+
+    info: dicionário opcional; se fornecido, recebe 'evr_pct', 'fs_efetiva_hz', 'delta_f_hz'
+    e 'n_amostras' (usado para registro dos resultados e testes de regressão).
     """
     if df.empty or 'displacement_mm' not in df.columns or 'time_sec' not in df.columns:
         return 0.0, np.array([]), np.array([])
@@ -56,7 +75,9 @@ def calcular_frequencia_natural(df: pd.DataFrame, fps: float, video_name: str = 
             print(f"[{video_name}] Energia do 1º componente (SVD): {evr_1:.2f}%")
         else:
             print(f"Energia do 1º componente (SVD): {evr_1:.2f}%")
-        
+        if info is not None:
+            info['evr_pct'] = float(evr_1)
+
         # O ruído foi filtrado para as caudas do SVD. Pegamos o Principal Componente Espaço-Temporal:
         # A 1ª coluna de U (U[:, 0]) guarda a dinâmica predominante (Shape Modificado x Ritmo).
         # Multiplicamos pelo 1º valor singular (S_vals[0]) para restaurar proporção de amplitude do sinal global
@@ -67,8 +88,13 @@ def calcular_frequencia_natural(df: pd.DataFrame, fps: float, video_name: str = 
     if N == 0:
         return 0.0, np.array([]), np.array([])
         
-    T = 1.0 / fps
-    
+    fs = _taxa_amostragem(matriz_df, fps)
+    T = 1.0 / fs
+    if info is not None:
+        info['fs_efetiva_hz'] = fs
+        info['delta_f_hz'] = fs / N
+        info['n_amostras'] = int(N)
+
     # Calcula a FFT final apenas no melhor modo global unificado
     espectro_magnitude = fft(sinal_principal)
     frequencias_hz = fftfreq(N, T)[:N//2]

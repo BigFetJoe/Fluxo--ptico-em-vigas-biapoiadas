@@ -21,36 +21,53 @@ Legenda: ✅ feito · 🔜 próximo · ⬜ planejado
 
 Antes de otimizar, é preciso garantir que a otimização **não muda os resultados**.
 
-- ⬜ **Teste de regressão**: rodar o pipeline num vídeo de referência e guardar as saídas
-  numéricas (frequência, EVR, forma modal, R²) como "valores de ouro"; cada mudança tem de
-  reproduzi-los dentro de uma tolerância.
-- ⬜ **Benchmark** (`benchmark.py`): tempo por etapa (leitura, detecção, série, exportação,
-  gráficos) num vídeo fixo, para medir o ganho de cada otimização.
-- ⬜ **Testes unitários** (pytest) do detector com imagens sintéticas de borda em posição
-  sub-pixel conhecida.
-- ⬜ **Bugs conhecidos:**
-  - ⬜ **B-11 (crítico):** a FFT usa `T = 1/fps` (`structural_modal_analysis.py:70`), mas com
-    `taxa_extracao = N` as amostras estão espaçadas de `N/fps`, e o eixo de frequência sai
-    errado por um fator N. Com taxa 1 (padrão) está correto.
-  - ⬜ **B-12:** `messagebox.showinfo` é chamado de dentro da thread de processamento
-    (`tools.py:306`). O Tkinter não é thread-safe e cada vídeo espera um clique em OK.
-  - ⬜ **B-13:** erros nos gráficos são só impressos (`tools.py:384`); a GUI informa sucesso
-    mesmo sem FFT ou forma modal.
+- ✅ **Teste de regressão** (`app_final/regressao.py`, 2026-11-25): roda o pipeline em
+  `vídeos experimento dia 2/pos 5 (1).mp4` (440 fps, taxa 1, ROI padrão) e compara
+  frequência, EVR, R², forma modal e estatísticas da matriz com os valores de ouro em
+  `app_final/tests/referencia_regressao.json` (rtol 1e-6). Valores de referência:
+  f = 44,874 Hz · EVR = 99,96 % · R² = 0,9999 · matriz 1863 × 336.
+- ✅ **Benchmark** (`app_final/benchmark.py`): tempo por etapa, mediana de *n* execuções,
+  histórico em `benchmarks/historico.csv` (commit, máquina, tempos).
+- ✅ **Testes unitários** (pytest, `app_final/tests/`): detector com bordas sintéticas em
+  posição sub-pixel conhecida (erro máximo medido: **0,015 px** numa borda ideal),
+  monotonicidade, limiar, passo, ruído, preenchimento de lacunas; análise modal com sinais
+  sintéticos (frequência com subamostragem, EVR, forma senoidal, R²). 25 testes.
+- ✅ **Bugs corrigidos:**
+  - ✅ **B-11:** a FFT agora usa a taxa de amostragem efetiva, medida pelos instantes da
+    matriz (`fps/taxa`), em vez do fps do vídeo. Coberto por teste com taxa 1, 2 e 5.
+  - ✅ **B-12:** `tools.py` não chama mais o Tkinter; o status vai por um callback
+    (`status_cb`) e a GUI só é tocada via `janela.after`.
+  - ✅ **B-13:** cada gráfico roda isolado; as falhas são devolvidas em `resultado['erros']` e
+    aparecem no aviso final da GUI, junto com o resumo (f, EVR, R², tempo) de cada vídeo.
+- ✅ `ler_vibracoes` devolve um dicionário de resultados (parâmetros efetivos, fonte do fps,
+  números, matriz, tempos por etapa, erros) — base para a varredura da Fase 4.
+- ⬜ **Itens de rigor desta fase** (mudam resultados de propósito; regravar a referência com
+  `regressao.py --gravar` e registrar o motivo no commit): MAC, ajuste com `L` fixo, janela de
+  Hann + interpolação do pico, `detrend`, checagem de cintilação. Ver a seção
+  *Rigor metodológico*.
 
 ## Fase 2 — Velocidade 🔜
 
-Perfil medido em 2026-11-18 (`1a freq.mp4`, 4565 frames processados de 22822, ROI = frame
-inteiro, cProfile, **71 s no total**):
+Linha de base (2026-11-25, `benchmark.py -n 3`, caso de referência, 1863 frames):
+**15,0 s no total**.
 
-| Etapa | Tempo | % | Causa principal |
-|---|---:|---:|---|
-| Exportar `dados_vibracao.csv` (formato longo) | 21,4 s | 30 % | ~4,6 M linhas; a coluna `frames_invalidos` repete uma lista como texto em todas as linhas |
-| Detecção de borda (`EdgeDetector.detect`) | 20,6 s | 29 % | Laço Python por coluna e por pixel (11 s); Sobel no frame inteiro (5 s) |
-| Leitura do vídeo | 6,0 s | 8 % | `read()` decodifica também os frames descartados pela subamostragem |
-| Exportar `matriz_deslocamentos.csv` | 5,9 s | 8 % | |
-| Gravar `proc_*.jpg` | 5,3 s | 7 % | 1 JPG por frame processado |
-| `to_dataframe()` | 4,0 s | 6 % | Recalculado 3× por vídeo; um `merge` + spline por coluna |
-| SVD + FFT + gráficos | ~3 s | 4 % | SVD feito 2× |
+| Etapa | Tempo | % |
+|---|---:|---:|
+| Detecção de borda | 5,00 s | 33 % |
+| Exportar `dados_vibracao.csv` (formato longo) | 4,44 s | 30 % |
+| Exportar `matriz_deslocamentos.csv` | 1,58 s | 11 % |
+| Gravar `proc_*.jpg` | 1,28 s | 9 % |
+| `to_dataframe()` (chamado 3×; só 1 medido aqui) | 0,61 s | 4 % |
+| Leitura do vídeo | 0,53 s | 4 % |
+| Forma modal + FFT (SVD 2×) | 0,85 s | 6 % |
+| Demais | 0,66 s | 4 % |
+
+Perfil anterior com cProfile (2026-11-18, `1a freq.mp4`, taxa 5, ROI = frame inteiro, 71 s):
+CSV longo 30 %, detecção 29 % (laço Python 11 s + Sobel 5 s), leitura 8 % (decodifica até os
+frames descartados), CSV da matriz 8 %, JPGs 7 %, `to_dataframe()` 6 %.
+
+Causas principais: o CSV longo tem ~600 mil linhas (1863 × 336) e repete a lista de frames
+inválidos como texto em cada linha; o detector percorre colunas e pixels em Python.
 
 Otimizações, na ordem de ganho esperado:
 
@@ -69,7 +86,8 @@ Otimizações, na ordem de ganho esperado:
 - ⬜ **Paralelismo:** processar vídeos em processos separados (`multiprocessing`); depois,
   frames em lotes. Essencial para a varredura de parâmetros da Fase 4.
 
-Meta: < 10 s para o mesmo vídeo, com o teste de regressão passando.
+Meta: < 3 s no caso de referência (5× mais rápido), com `regressao.py` passando a
+cada otimização e o ganho registrado com `benchmark.py --registrar`.
 
 ## Fase 3 — Parâmetros na interface ⬜
 
@@ -121,7 +139,8 @@ está em [docs/rigor_metodologico.md](docs/rigor_metodologico.md) (§ entre par�
 - ⬜ **Vídeo sintético** de viga com deslocamento conhecido como "viga perfeita" — erro
   absoluto exato (§1) · *Fase 4*
 - ⬜ **Acelerômetro + modelo Euler-Bernoulli** como referências dos vídeos reais (§1) · *Fase 4*
-- ⬜ **MAC** da forma modal, além do R² (§2) · *Fase 1*
+- ⬜ **MAC** da forma modal, além do R² (§2) · *Fase 1* — no caso de referência o R² já é
+  0,9999: com 4 parâmetros livres ele quase não discrimina; o MAC com `L` fixo discrimina mais
 - ⬜ **Ajuste teórico com `L` e origem fixos** pelas posições dos apoios; hoje `L` e `φ` livres
   inflam o R² (§2) · *Fase 1*
 - ⬜ Métricas de qualidade por execução: EVR, SNR do pico, % de pontos interpolados (§2) · *Fase 3*
@@ -132,8 +151,13 @@ está em [docs/rigor_metodologico.md](docs/rigor_metodologico.md) (§ entre par�
 - ⬜ Discutir **aliasing** da subamostragem (sem filtro anti-aliasing) e corrigir o eixo (B-11) (§3) · *Fase 1*
 - ⬜ Deixar explícito que, com shaker, o pico é a **frequência de excitação**; para a natural,
   usar decaimento livre ou varredura (§3) · *ensaios / texto*
-- ⬜ Conferir e registrar a **fonte do fps** (câmera × contêiner MP4) (§3) · *Fase 3*
 - ⬜ Verificar picos de **cintilação da iluminação** (120 Hz na rede de 60 Hz) no espectro (§8) · *Fase 1*
+- ⬜ **Amplitude da forma modal**: hoje é o máximo de uma única amostra e sofre viés quando o
+  trecho não tem número inteiro de ciclos (~0,6 % medido em teste); usar amplitude por RMS
+  (`√2·σ`) ou ajuste senoidal, e/ou cortar o sinal em ciclos inteiros (§3) · *Fase 1*
+- ✅ **FPS do contêiner não é confiável**: todos os vídeos MP4 declaram 200 fps, mas os
+  ensaios foram gravados a 440 fps. O resultado agora registra `fonte_fps`; o fps manual é
+  obrigatório nesses vídeos (§3)
 
 ### Desenho do experimento
 - ⬜ **Protocolo definido antes de rodar**: parâmetros, faixas, métricas e critério de "ótimo" (§4) · *Fase 4*
@@ -148,7 +172,8 @@ está em [docs/rigor_metodologico.md](docs/rigor_metodologico.md) (§ entre par�
 - ⬜ **Propagar incerteza da escala** mm/px (§5) · *Fase 3*
 - ⬜ **Perspectiva/distorção de lente**: calibração com tabuleiro ou justificativa (§5) · *ensaios*
 - ⬜ **Critério de exclusão de colunas** por confiabilidade, reportando quantas saíram (§5) · *Fase 3*
-- ⬜ Medir o **viés sub-pixel** (*pixel-locking*) com o sintético (§5) · *Fase 4*
+- ⬜ Medir o **viés sub-pixel** (*pixel-locking*) com o sintético (§5) · *Fase 4* — primeira
+  medida (borda ideal, sem ruído/borrão): ≤ 0,015 px; falta com ruído, borrão e compressão
 - ⬜ **Movimento da câmera/tripé**: subtrair o deslocamento de uma referência fixa da cena (§8) · *Fase 3*
 - ⬜ **Borrão de movimento**: comparar velocidade da viga × tempo de exposição (1876 µs) (§8) · *texto*
 - ⬜ **Compressão do vídeo** (H.264 com perdas) como fonte de erro sub-pixel (§8) · *ensaios / Fase 4*
