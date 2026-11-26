@@ -120,7 +120,7 @@ app_final/                  aplicativo
   test_headless.py          teste de fumaça
   tests/                    testes pytest + referência da regressão
 benchmarks/historico.csv    histórico de desempenho por commit
-docs/                       documentação técnica e notas metodológicas
+docs/                       arquitetura, rigor metodológico e decisões metodológicas (DM-NNN)
 ROADMAP.md                  plano de desenvolvimento
 requirements.txt            dependências (requirements-dev.txt: + pytest)
 ```

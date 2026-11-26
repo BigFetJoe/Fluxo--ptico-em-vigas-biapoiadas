@@ -63,6 +63,8 @@ def main():
                         + (f", EVR = {evr:.1f}%" if evr is not None else "")
                         + (f", R² = {r2:.4f}" if r2 is not None else "")
                         + f" ({resultado['tempos_s']['total']:.0f} s)")
+                for aviso in resultado.get('avisos', []):
+                    resumos.append(f"  ⚠ {aviso}")
             except Exception as e:
                 print(f"Erro ao processar {video_path}: {e}")
                 erros.append((os.path.basename(video_path), str(e)))

@@ -62,12 +62,11 @@ trecho do vão, é preciso mapear o x da imagem para a posição física no vão
   *Verificado em 2026-11-25:* **todos** os vídeos do projeto declaram 200 fps no MP4,
   inclusive os do dia 2, gravados a 440 fps. Usar o fps do arquivo daria frequências 2,2×
   menores. Cada execução agora registra a fonte do fps (`manual`/`contêiner`) no resultado.
-- **Amplitude da forma modal.** A amplitude em mm é tirada do **máximo de uma única
-  amostra** de `U[:,0]`, o que a torna sensível a ruído e a picos isolados. Além disso, a
-  média temporal subtraída só é zero com número inteiro de ciclos; num teste com 45,45
-  ciclos a amplitude saiu 0,6 % alta. Alternativas: amplitude por RMS (`√2·σ`, menos
-  sensível a ruído), ajuste senoidal no tempo, ou cortar o sinal num número inteiro de
-  ciclos antes da SVD.
+- **Amplitude da forma modal.** *(Resolvido em 2026-11-26, DM-005.)* A amplitude era o
+  **máximo de uma única amostra** de `U[:,0]`: sensível a ruído e a picos isolados, e
+  enviesada (+0,6 %) com ciclos incompletos. O RMS do registro inteiro, a primeira
+  alternativa cogitada, falha nos ensaios reais por não serem estacionários (§9). Adotado:
+  mediana da envoltória de Hilbert no trecho ativo.
 - **Tendência.** Remover tendência linear (`detrend`) além da média, para evitar vazamento
   de baixa frequência por deriva da câmera ou da iluminação.
 
@@ -171,3 +170,35 @@ Cuidados para o Canny ser comparável:
 - **Ruído do método (piso).** Um vídeo da viga **parada** dá a incerteza mínima do
   deslocamento medido (desvio padrão das posições). Bom para reportar resolução efetiva em
   mm e para definir o menor deslocamento detectável.
+
+## 9. Os ensaios não são estacionários: segmentar o registro
+
+*Achado de 2026-11-26.* A envoltória do 1º componente temporal no caso de referência
+(`pos 5 (1).mp4`) mostra quatro trechos bem distintos:
+
+| Trecho | Tempo | Envoltória | O que é |
+|---|---|---|---|
+| 1 | 0 – 1,4 s | ~0,08 px | viga parada (ruído do método) |
+| 2 | 1,4 – 2,8 s | ~7,6 px | vibração forçada pelo shaker |
+| 3 | 2,8 – 3,5 s | decai de ~7 px a ~0,3 px | **decaimento livre** |
+| 4 | 3,5 – 4,2 s | ~0,08 px | viga parada |
+
+Consequências para o artigo:
+
+- **Frequência natural × de excitação.** A FFT do registro inteiro é dominada pelo trecho
+  forçado, ou seja, mede a frequência do shaker. O trecho 3 é vibração **livre**: a viga
+  oscila na sua frequência natural amortecida. Analisá-lo separadamente dá a frequência
+  natural e a **razão de amortecimento** (decremento logarítmico ou ajuste de
+  `A·e^(−ζωt)·cos(ω_d t + φ)`), sem novos ensaios.
+- **Piso de ruído.** Os trechos 1 e 4 medem o ruído do método com a viga parada, em cada
+  vídeo e nas mesmas condições — melhor do que um ensaio separado.
+- **Amplitude.** "A amplitude" do registro inteiro não é bem definida. A escolha atual
+  (DM-005, mediana da envoltória no trecho ativo) aproxima a amplitude do trecho forçado; o
+  correto é segmentar e reportar a amplitude de cada trecho.
+- **Comparação entre parâmetros (análise de sensibilidade).** Como os trechos variam de vídeo
+  para vídeo, comparar parâmetros usando o registro inteiro mistura efeitos. As métricas
+  devem ser calculadas **por trecho**, com os limites dos trechos fixados uma vez por vídeo
+  (não recalculados a cada combinação de parâmetros, para não confundir efeitos).
+- **SVD.** Com trechos de amplitudes muito diferentes, a SVD do registro inteiro é dominada
+  pelo trecho forte. Isso é bom para a forma modal, mas é preciso conferir se a forma no
+  decaimento livre (vibração no modo natural) coincide com a do trecho forçado.

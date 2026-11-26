@@ -259,7 +259,7 @@ def _status_padrao(msg):
 
 
 def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict=None, escala_dict=None,
-                  segundos_iniciais=0.0, status_cb=None):
+                  segundos_iniciais=0.0, status_cb=None, geometria=None, freq_rede_hz=60.0):
     """
     Lê o vídeo frame a frame, processa em memória, acumula a série temporal, exporta CSVs
     e gera os gráficos.
@@ -273,6 +273,13 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
     status_cb: função chamada com mensagens de status (texto). Padrão: print. A GUI passa
     uma função que agenda a atualização na thread do Tk (nunca chamar o Tk daqui: esta
     função roda numa thread de trabalho).
+
+    geometria: opcional, {'L_mm', 'x0_mm', 'modo'} — geometria real da viga para comparar a
+    forma medida com o modo teórico sem parâmetros livres (MAC; exige escala_dict).
+    Ver structural_modal_analysis.avaliar_forma_com_geometria.
+
+    freq_rede_hz: frequência da rede elétrica (60 Hz no Brasil), para o diagnóstico de
+    cintilação da iluminação (2 × rede).
 
     Retorna um dicionário com os parâmetros efetivos, os resultados numéricos
     (frequência, EVR, R², forma modal, matriz de deslocamentos), os tempos por etapa (s)
@@ -326,6 +333,7 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
     frame_idx = 0
     saved_count = 0
     t_leitura = t_deteccao = t_acumulo = t_jpg = 0.0
+    brilho_medio = []  # brilho médio do quadro inteiro, para o diagnóstico de cintilação
 
     while True:
         t0 = time.perf_counter()
@@ -343,6 +351,7 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
         if frame_idx % taxa_extracao == 0:
             t0 = time.perf_counter()
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            brilho_medio.append(float(gray.mean()))
             pontos, img_vis = processar_frame(gray, ROI_dict)
             t1 = time.perf_counter()
             t_deteccao += t1 - t0
@@ -399,11 +408,30 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
         'fs_efetiva_hz': None,
         'delta_f_hz': None,
         'r2': None,
+        'mac': None,
+        'r2_geometria_fixa': None,
+        'geometria': dict(geometria) if geometria else None,
+        'freq_hz_metodo_antigo': None,
+        'cintilacao': None,
         'forma_modal_mm': None,
         'matriz_deslocamentos': None,
         'tempos_s': tempos,
         'erros': erros,
+        'avisos': [],
     }
+
+    # Diagnóstico de cintilação (DM-008): brilho médio amostrado à taxa efetiva fps/taxa
+    import structural_modal_analysis as sma
+    try:
+        diag = sma.diagnosticar_cintilacao(np.array(brilho_medio), fps / taxa_extracao, freq_rede_hz)
+        resultado['cintilacao'] = diag
+        if diag['suspeita']:
+            resultado['avisos'].append(
+                f"Possível cintilação da iluminação: pico no brilho em {diag['freq_aparente_hz']:.1f} Hz "
+                f"(2×{freq_rede_hz:g} Hz da rede, aparente após amostragem), SNR {diag['snr_db']:.0f} dB, "
+                f"amplitude {diag['amplitude_pct']:.2f}% do brilho médio.")
+    except Exception as e:
+        erros.append(f"Diagnóstico de cintilação: {e}")
 
     # 3. Gerar Gráficos e Salvar Frame de Maior Deflexão
     import data_visualization as dv
@@ -455,22 +483,31 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
         resultado['evr_pct'] = info_fft.get('evr_pct')
         resultado['fs_efetiva_hz'] = info_fft.get('fs_efetiva_hz')
         resultado['delta_f_hz'] = info_fft.get('delta_f_hz')
+        resultado['freq_hz_metodo_antigo'] = info_fft.get('freq_hz_metodo_antigo')
     except Exception as e:
         erros.append(f"Frequência natural (FFT): {e}")
     tempos['fft'] = time.perf_counter() - t0
 
     t0 = time.perf_counter()
     try:
-        forma = dv.plot_modal_shape(df, pasta_saida, video_name)
+        if geometria and escala_dict is None:
+            resultado['avisos'].append("Geometria informada sem calibração de escala: MAC não calculado.")
+        forma = dv.plot_modal_shape(df, pasta_saida, video_name,
+                                    geometria=geometria if escala_dict is not None else None,
+                                    fator_escala_mm_px=fator_escala)
         if forma is not None:
             resultado['r2'] = forma['r2']
             resultado['forma_modal_mm'] = forma['forma_modal_mm']
+            resultado['mac'] = forma.get('mac')
+            resultado['r2_geometria_fixa'] = forma.get('r2_geometria_fixa')
     except Exception as e:
         erros.append(f"Forma modal: {e}")
     tempos['forma_modal'] = time.perf_counter() - t0
 
     tempos['total'] = time.perf_counter() - t_total
 
+    for aviso in resultado['avisos']:
+        print(f"AVISO: {aviso}")
     for err in erros:
         print(f"ERRO: {err}")
     print(f"Processamento concluído. {saved_count} frames processados.")

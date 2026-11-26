@@ -41,10 +41,15 @@ Antes de otimizar, é preciso garantir que a otimização **não muda os resulta
     aparecem no aviso final da GUI, junto com o resumo (f, EVR, R², tempo) de cada vídeo.
 - ✅ `ler_vibracoes` devolve um dicionário de resultados (parâmetros efetivos, fonte do fps,
   números, matriz, tempos por etapa, erros) — base para a varredura da Fase 4.
-- ⬜ **Itens de rigor desta fase** (mudam resultados de propósito; regravar a referência com
-  `regressao.py --gravar` e registrar o motivo no commit): MAC, ajuste com `L` fixo, janela de
-  Hann + interpolação do pico, `detrend`, checagem de cintilação. Ver a seção
-  *Rigor metodológico*.
+- ✅ **Itens de rigor desta fase** (2026-11-26; referência regravada de propósito — ver
+  [decisões metodológicas](docs/decisoes_metodologicas.md) DM-003 a DM-008): janela de Hann +
+  interpolação do pico, `detrend`, amplitude pela envoltória no trecho ativo, convenção de
+  sinal (bug: o sinal era decidido por arredondamento), MAC com geometria real (API pronta,
+  falta a geometria da viga), diagnóstico de cintilação. 46 testes.
+  Caso de referência agora: **f = 44,768 Hz** (antes 44,874; −0,45·Δf) · EVR 99,961 % ·
+  forma máx. 7,494 px (antes 7,686) · sem cintilação (SNR 0 dB) · 15,2 s.
+- ⬜ **Pendente do usuário:** vão `L`, posição do segmento filmado (`x0`) e altura da viga
+  (escala mm/px) de cada ensaio, para calcular o MAC (DM-007).
 
 ## Fase 2 — Velocidade 🔜
 
@@ -139,22 +144,32 @@ está em [docs/rigor_metodologico.md](docs/rigor_metodologico.md) (§ entre par�
 - ⬜ **Vídeo sintético** de viga com deslocamento conhecido como "viga perfeita" — erro
   absoluto exato (§1) · *Fase 4*
 - ⬜ **Acelerômetro + modelo Euler-Bernoulli** como referências dos vídeos reais (§1) · *Fase 4*
-- ⬜ **MAC** da forma modal, além do R² (§2) · *Fase 1* — no caso de referência o R² já é
-  0,9999: com 4 parâmetros livres ele quase não discrimina; o MAC com `L` fixo discrimina mais
-- ⬜ **Ajuste teórico com `L` e origem fixos** pelas posições dos apoios; hoje `L` e `φ` livres
-  inflam o R² (§2) · *Fase 1*
+- 🟡 **MAC** da forma modal, além do R² (§2) · *Fase 1* — implementado (DM-007); falta a
+  geometria da viga. No caso de referência o R² livre é 0,9999: quase não discrimina
+- 🟡 **Ajuste teórico com `L` e origem fixos** (§2) · *Fase 1* — implementado junto com o MAC;
+  mesma pendência
 - ⬜ Métricas de qualidade por execução: EVR, SNR do pico, % de pontos interpolados (§2) · *Fase 3*
 
 ### Processamento de sinal
-- ⬜ **Janela de Hann + interpolação do pico** da FFT; reportar Δf = fs/N (§3) · *Fase 1*
-- ⬜ **Remover tendência linear** (`detrend`) antes da FFT (§3) · *Fase 1*
-- ⬜ Discutir **aliasing** da subamostragem (sem filtro anti-aliasing) e corrigir o eixo (B-11) (§3) · *Fase 1*
+- ✅ **Janela de Hann + interpolação do pico** da FFT; Δf reportado (DM-003) — erro máx.
+  0,016·Δf (antes 0,5·Δf)
+- ✅ **Remover tendência linear** (`detrend`) antes da SVD/FFT (DM-004)
+- 🟡 **Aliasing** da subamostragem: eixo corrigido (B-11); falta a discussão no texto e,
+  opcionalmente, filtro anti-aliasing temporal antes de subamostrar (§3) · *texto / Fase 3*
 - ⬜ Deixar explícito que, com shaker, o pico é a **frequência de excitação**; para a natural,
-  usar decaimento livre ou varredura (§3) · *ensaios / texto*
-- ⬜ Verificar picos de **cintilação da iluminação** (120 Hz na rede de 60 Hz) no espectro (§8) · *Fase 1*
-- ⬜ **Amplitude da forma modal**: hoje é o máximo de uma única amostra e sofre viés quando o
-  trecho não tem número inteiro de ciclos (~0,6 % medido em teste); usar amplitude por RMS
-  (`√2·σ`) ou ajuste senoidal, e/ou cortar o sinal em ciclos inteiros (§3) · *Fase 1*
+  usar decaimento livre ou varredura (§3) · *texto* — **os vídeos já têm decaimento livre**,
+  ver o item abaixo
+- ⬜ **Segmentar o registro e analisar o decaimento livre** (§9) · *próxima, Fase 1/2*: os
+  ensaios têm repouso → vibração forçada → **decaimento livre** → repouso (no caso de
+  referência: 0–1,4 s, 1,4–2,8 s, 2,8–3,5 s, 3,5–4,2 s). Detectar os trechos pela
+  envoltória; no forçado, frequência de excitação e amplitude; no **livre, frequência
+  natural amortecida e razão de amortecimento** (decremento logarítmico ou ajuste
+  exponencial); nos de repouso, **piso de ruído**. Resolve a questão forçada × natural com os
+  vídeos que já existem.
+- ✅ **Cintilação da iluminação** (DM-008): diagnóstico automático a cada execução; caso de
+  referência sem cintilação
+- ✅ **Amplitude da forma modal** (DM-005): mediana da envoltória de Hilbert no trecho ativo;
+  o RMS global diluía a amplitude (55 %) porque os ensaios não são estacionários
 - ✅ **FPS do contêiner não é confiável**: todos os vídeos MP4 declaram 200 fps, mas os
   ensaios foram gravados a 440 fps. O resultado agora registra `fonte_fps`; o fps manual é
   obrigatório nesses vídeos (§3)
@@ -177,7 +192,9 @@ está em [docs/rigor_metodologico.md](docs/rigor_metodologico.md) (§ entre par�
 - ⬜ **Movimento da câmera/tripé**: subtrair o deslocamento de uma referência fixa da cena (§8) · *Fase 3*
 - ⬜ **Borrão de movimento**: comparar velocidade da viga × tempo de exposição (1876 µs) (§8) · *texto*
 - ⬜ **Compressão do vídeo** (H.264 com perdas) como fonte de erro sub-pixel (§8) · *ensaios / Fase 4*
-- ⬜ **Piso de ruído do método**: vídeo da viga parada → menor deslocamento detectável em mm (§8) · *ensaios*
+- ⬜ **Piso de ruído do método** (§8) · *Fase 1/2* — não precisa de ensaio novo: os trechos de
+  repouso do início e do fim de cada vídeo servem. Primeira leitura no caso de referência:
+  envoltória ~0,08 px na viga parada
 
 ### Reprodutibilidade
 - ⬜ `metadados.json` por execução (parâmetros, fps, escala, commit, versões, tempo) (§6) · *Fase 3*

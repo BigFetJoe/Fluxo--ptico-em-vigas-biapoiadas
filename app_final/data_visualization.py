@@ -70,7 +70,8 @@ def plot_natural_frequency(df: pd.DataFrame, fps: float, pasta_saida: str, video
     
     # Destacar a frequência fundamental
     if freq_fundamental_hz > 0:
-        idx_pico = list(frequencias_hz).index(freq_fundamental_hz)
+        # A frequência interpolada cai entre bins: marca no bin mais próximo
+        idx_pico = int(np.argmin(np.abs(frequencias_hz - freq_fundamental_hz)))
         mag_pico = espectro_magnitude[idx_pico]
         
         fig.add_trace(go.Scatter(
@@ -84,7 +85,8 @@ def plot_natural_frequency(df: pd.DataFrame, fps: float, pasta_saida: str, video
         ))
     
     fig.update_layout(
-        title="Espectro de Frequência (FFT) - Identificação Modal",
+        title=(f"Espectro de Frequência (FFT, janela de Hann) — f = {freq_fundamental_hz:.3f} Hz "
+               f"(Δf = {info.get('delta_f_hz', float('nan')):.3f} Hz, pico interpolado)"),
         xaxis_title="Frequência (Hz)",
         yaxis_title="Magnitude",
         xaxis_range=[0, fs/2.0] # Até o Nyquist da amostragem efetiva
@@ -96,12 +98,15 @@ def plot_natural_frequency(df: pd.DataFrame, fps: float, pasta_saida: str, video
     return float(freq_fundamental_hz)
 
 
-def plot_modal_shape(df: pd.DataFrame, pasta_saida: str, video_name: str = ""):
+def plot_modal_shape(df: pd.DataFrame, pasta_saida: str, video_name: str = "",
+                     geometria: dict = None, fator_escala_mm_px: float = 1.0):
     """
     Gera uma exibição em 2D do formato deformado da viga (Forma Modal).
     Mostra a linha azul com a amplitude maxima e uma linha pontilhada verde 
     indicando a curva teórica esperada (esperado perfeito), junto do R².
-    Retorna {'r2': float, 'forma_modal_mm': np.ndarray, 'posicao_x_pixels': np.ndarray}.
+    Se 'geometria' ({'L_mm', 'x0_mm', 'modo'}) for dada, também compara a forma NÃO suavizada
+    com o modo teórico na posição real (MAC, R² com geometria fixa) e plota essa curva.
+    Retorna {'r2', 'forma_modal_mm', 'posicao_x_pixels', 'mac', 'r2_geometria_fixa'}.
     """
     forma_df = sma.extrair_forma_modal(df, video_name)
     forma_suavizada_df = sma.suavizar_forma_modal(forma_df)
@@ -115,7 +120,14 @@ def plot_modal_shape(df: pd.DataFrame, pasta_saida: str, video_name: str = ""):
         'r2': float(r2_score),
         'forma_modal_mm': forma_suavizada_df['modal_amplitude_mm'].to_numpy(dtype=float),
         'posicao_x_pixels': forma_suavizada_df['posicao_x_pixels'].to_numpy(dtype=float),
+        'mac': None,
+        'r2_geometria_fixa': None,
     }
+    aval = None
+    if geometria:
+        aval = sma.avaliar_forma_com_geometria(forma_suavizada_df, fator_escala_mm_px, geometria)
+        resultado['mac'] = aval['mac']
+        resultado['r2_geometria_fixa'] = aval['r2_geometria_fixa']
         
     fig = go.Figure()
     
@@ -143,6 +155,17 @@ def plot_modal_shape(df: pd.DataFrame, pasta_saida: str, video_name: str = ""):
             )
         )
         
+    if aval is not None:
+        fig.add_trace(
+            go.Scatter(
+                x=forma_suavizada_df['posicao_x_pixels'],
+                y=aval['forma_teorica'],
+                mode='lines',
+                name=f"Teórica com geometria real (MAC = {aval['mac']:.4f})",
+                line=dict(color='orange', width=2, dash='dot')
+            )
+        )
+
     # Anotação com o R2
     if r2_score is not None:
         fig.add_annotation(
@@ -176,6 +199,11 @@ def plot_modal_shape(df: pd.DataFrame, pasta_saida: str, video_name: str = ""):
     
     # Adicionar o valor de R2 como uma meta-informação na própria tabela para fácil leitura
     df_export['R2_Score_Global'] = r2_score
+    if aval is not None:
+        df_export['Posicao_no_Vao_mm'] = aval['posicao_mm']
+        df_export['Desloc_Teorico_Geometria_Real_mm'] = aval['forma_teorica']
+        df_export['MAC'] = aval['mac']
+        df_export['R2_Geometria_Fixa'] = aval['r2_geometria_fixa']
     
     try:
         df_export.to_excel(caminho_xlsx, index=False)
