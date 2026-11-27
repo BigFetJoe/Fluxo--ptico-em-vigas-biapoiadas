@@ -20,6 +20,8 @@ bancada de trabalho, fora do repositório (`claude_workspace/decisions/registro_
   forte (EVR 99,96 %); a ROI padrão contém a borda superior da viga (~58 % da altura).
 - **A revisar:** se outro vídeo for mais representativo para o artigo; trocar o caso exige
   regravar a referência.
+- **Revisão do usuário (2026-11-27):** será substituído por um dos vídeos novos (maior
+  resolução, menor fps). Ao trocar: escolher o vídeo, regravar a referência e registrar aqui.
 
 ## DM-002 — Taxa de amostragem da FFT
 - **Data:** 2026-11-25 · **Quem:** Claude (autônoma) · **Revisar:** não
