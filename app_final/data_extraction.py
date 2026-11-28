@@ -23,23 +23,50 @@ class FrameData:
     edge_points: List[Tuple[float, float]] = field(default_factory=list)
 
 
+METODOS_DETECCAO = ('sobel', 'canny_parabola', 'canny')
+
+
 class EdgeDetector:
     """
-    Borda superior da viga, por coluna: Gaussian blur 5×5 → Sobel-Y (ksize 3) → |grad| >
-    limiar → primeiro máximo local de cima para baixo → interpolação parabólica de 3 pontos
-    para a posição sub-pixel.
+    Borda superior da viga, por coluna (a cada `step` px). Três métodos (ADR-003):
 
-    Regras de desempate (idênticas à versão original):
-    - se nenhuma amostra acima do limiar for máximo local, usa a primeira acima do limiar;
-    - se essa amostra estiver na primeira ou na última linha, devolve a posição inteira (sem
-      parábola, que precisaria dos vizinhos).
+    - 'sobel' (padrão): Gaussian blur 5×5 → Sobel-Y (ksize 3) → |grad| > grad_threshold →
+      primeiro máximo local de cima para baixo → interpolação parabólica de 3 pontos.
+      Desempates (idênticos à versão original): se nenhuma amostra acima do limiar for máximo
+      local, usa a primeira acima do limiar; na primeira ou última linha, posição inteira.
+    - 'canny_parabola': Gaussian blur 5×5 → Canny (limiares canny_baixo/canny_alto, histerese,
+      magnitude L2) → primeiro pixel de borda de cima para baixo → mesma parábola sobre |Sobel-Y|
+      em torno dele (só se o perfil for côncavo ali e o ajuste ficar a menos de 1 px).
+    - 'canny': como 'canny_parabola', sem o refinamento (precisão de 1 px).
+
+    Os limiares do Canny são na escala da magnitude do gradiente de Sobel 3×3 (L2) e NÃO são
+    comparáveis ao grad_threshold do método 'sobel' (que usa só a derivada vertical).
     """
-    def __init__(self, step: int = 2, grad_threshold: float = 30.0):
+    def __init__(self, step: int = 2, grad_threshold: float = 30.0, metodo: str = 'sobel',
+                 canny_baixo: float = 50.0, canny_alto: float = 150.0):
+        if metodo not in METODOS_DETECCAO:
+            raise ValueError(f"método de detecção desconhecido: {metodo!r} (use {METODOS_DETECCAO})")
+        if canny_baixo > canny_alto:
+            raise ValueError("canny_baixo deve ser <= canny_alto")
         self.step = step
         self.grad_threshold = grad_threshold
+        self.metodo = metodo
+        self.canny_baixo = canny_baixo
+        self.canny_alto = canny_alto
+
+    def parametros(self) -> dict:
+        """Parâmetros efetivos (para registro nos resultados)."""
+        p = {'metodo': self.metodo, 'step': self.step}
+        if self.metodo == 'sobel':
+            p['grad_threshold'] = self.grad_threshold
+        else:
+            p.update(canny_baixo=self.canny_baixo, canny_alto=self.canny_alto)
+        return p
 
     def detect_arrays(self, image_roi: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
         """Versão vetorizada: devolve (xs, ys) como arrays float64, em ordem crescente de x."""
+        if self.metodo != 'sobel':
+            return self._detect_canny(image_roi, refinar=(self.metodo == 'canny_parabola'))
         blur = cv2.GaussianBlur(image_roi, (5, 5), 0)
         # Sobel em int16: com entrada uint8 e ksize 3, |grad| ≤ 4·255 = 1020, então o resultado
         # é exatamente o mesmo inteiro que em float64, calculado bem mais rápido.
@@ -77,6 +104,32 @@ class EdgeDetector:
             offset = np.zeros(idx.size)
             offset[ok] = 0.5 * (g1[ok] - g3[ok]) / den[ok]
             ys[idx] = y0 + offset
+        return xs, ys
+
+    def _detect_canny(self, image_roi: np.ndarray, refinar: bool) -> Tuple[np.ndarray, np.ndarray]:
+        blur = cv2.GaussianBlur(image_roi, (5, 5), 0)
+        bordas = cv2.Canny(blur, self.canny_baixo, self.canny_alto, apertureSize=3, L2gradient=True)
+        h, w = image_roi.shape
+        colunas = np.arange(0, w, self.step)
+        E = bordas[:, ::self.step] > 0
+        tem = E.any(axis=0)
+        sel = np.nonzero(tem)[0]
+        y0 = E.argmax(axis=0)[sel]
+        xs = colunas[sel].astype(np.float64)
+        ys = y0.astype(np.float64)
+        if refinar and sel.size:
+            G = np.abs(cv2.Sobel(blur, cv2.CV_16S, 0, 1, ksize=3)[:, ::self.step]).astype(np.float64)
+            interno = (y0 > 0) & (y0 < h - 1)
+            idx = np.nonzero(interno)[0]
+            if idx.size:
+                c, yy = sel[idx], y0[idx]
+                g1, g2, g3 = G[yy - 1, c], G[yy, c], G[yy + 1, c]
+                den = g1 - 2 * g2 + g3
+                ok = den < 0
+                offset = np.zeros(idx.size)
+                offset[ok] = 0.5 * (g1[ok] - g3[ok]) / den[ok]
+                offset[np.abs(offset) > 1] = 0.0
+                ys[idx] = yy + offset
         return xs, ys
 
     @staticmethod

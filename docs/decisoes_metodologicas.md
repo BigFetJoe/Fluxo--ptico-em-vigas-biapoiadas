@@ -100,3 +100,19 @@ bancada de trabalho, fora do repositório (`claude_workspace/decisions/registro_
   Quadro inteiro (e não só a ROI) porque o fundo domina e a viga em movimento modula menos o
   brilho médio.
 - **Efeito no caso de referência:** sem cintilação — SNR 0 dB, amplitude 0,09 % do brilho.
+
+## DM-009 — Detector de Canny (três modos)
+- **Data:** 2026-11-28 · **Quem:** Usuário decidiu o Canny como opção (ADR-003); detalhes de
+  implementação pelo Claude (autônoma) · **Revisar:** sim (limiares padrão)
+- **Decisão:** `EdgeDetector(metodo=...)` com 'sobel' (padrão, inalterado), 'canny_parabola' e
+  'canny'. No Canny: o mesmo blur gaussiano 5×5 do Sobel antes de `cv2.Canny(apertureSize=3,
+  L2gradient=True)` (magnitude euclidiana exata); borda = primeiro pixel de borda de cima para
+  baixo em cada coluna; no modo 'canny_parabola', refinamento pela mesma parábola sobre |Sobel-Y|,
+  aplicado só se o perfil for côncavo e o deslocamento ficar a menos de 1 px. Limiares padrão
+  50/150 (razão 1:3 usual), **provisórios** até a análise de sensibilidade.
+- **Por quê:** separar o efeito da localização (Canny com histerese) do efeito do refinamento
+  sub-pixel; L2 para que os limiares tenham o significado físico de magnitude do gradiente.
+- **Verificação:** borda sintética ideal — 'canny_parabola' erro ≤ 0,015 px (igual ao Sobel);
+  'canny' erro ≤ 0,5 px (quantização). Caso de referência: frequência igual ao Sobel em
+  menos de 0,001 Hz; EVR 99,96 % (Sobel), 99,51 % (Canny + parábola), 98,24 % (Canny puro).
+- **Efeito no caso de referência:** nenhum (o padrão continua 'sobel').

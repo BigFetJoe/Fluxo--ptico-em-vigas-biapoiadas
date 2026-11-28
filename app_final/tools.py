@@ -165,8 +165,10 @@ def extrair_borda_superior(img_edges,
 
 import data_extraction as de
 
-# Parâmetros do detector (expostos na interface na Fase 3)
-DETECTOR_PADRAO = {'step': 2, 'grad_threshold': 30.0}
+# Parâmetros do detector (ver data_extraction.EdgeDetector). Os limiares do Canny (50/150,
+# razão 1:3 usual) são provisórios até a análise de sensibilidade.
+DETECTOR_PADRAO = {'step': 2, 'grad_threshold': 30.0, 'metodo': 'sobel',
+                   'canny_baixo': 50.0, 'canny_alto': 150.0}
 
 
 def processar_frame(img, morsaDict=None, detector=None):
@@ -259,7 +261,7 @@ def _status_padrao(msg):
 
 def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict=None, escala_dict=None,
                   segundos_iniciais=0.0, status_cb=None, geometria=None, freq_rede_hz=60.0,
-                  intervalo_visualizacao=100, salvar_csv_longo=False):
+                  intervalo_visualizacao=100, salvar_csv_longo=False, detector=None):
     """
     Lê o vídeo frame a frame, processa em memória, acumula a série temporal, exporta CSVs
     e gera os gráficos.
@@ -277,6 +279,10 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
     geometria: opcional, {'L_mm', 'x0_mm', 'modo'} — geometria real da viga para comparar a
     forma medida com o modo teórico sem parâmetros livres (MAC; exige escala_dict).
     Ver structural_modal_analysis.avaliar_forma_com_geometria.
+
+    detector: dict com parâmetros do detector de borda (sobrepõe DETECTOR_PADRAO): 'metodo'
+    ('sobel', 'canny_parabola' ou 'canny'), 'step', 'grad_threshold', 'canny_baixo',
+    'canny_alto'. Os parâmetros efetivos vão para resultado['detector'].
 
     intervalo_visualizacao: grava proc_fNNNNNN.jpg (borda detectada) a cada N frames
     processados; 0 = nenhum. Antes gravava todos (milhares de JPGs, ~9 % do tempo).
@@ -341,7 +347,8 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
     saved_count = 0
     t_leitura = t_deteccao = t_acumulo = t_jpg = 0.0
     brilho_medio = []  # brilho médio do quadro inteiro, para o diagnóstico de cintilação
-    detector = de.EdgeDetector(**DETECTOR_PADRAO)
+    params_detector = dict(DETECTOR_PADRAO, **(detector or {}))
+    detector = de.EdgeDetector(**params_detector)
 
     while True:
         # Frames do corte inicial ou fora da subamostragem: grab() avança sem decodificar
@@ -409,6 +416,7 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
         'roi': dict(ROI_dict) if ROI_dict else None,
         'escala': dict(escala_dict) if escala_dict else None,
         'fator_escala_mm_px': float(fator_escala),
+        'detector': detector.parametros(),
         'n_frames_processados': int(saved_count),
         'n_colunas': 0,
         'freq_hz': None,
@@ -466,7 +474,7 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
                 ret_max, frame_raw = cap_max.read()
                 if ret_max:
                     gray_raw = cv2.cvtColor(frame_raw, cv2.COLOR_BGR2GRAY)
-                    pts_max, img_vis_max = processar_frame(gray_raw, ROI_dict)
+                    pts_max, img_vis_max = processar_frame(gray_raw, ROI_dict, detector)
                     caminho_max = os.path.join(pasta_saida, "frame_maior_deflexao.jpg")
                     smart_imwrite(caminho_max, img_vis_max)
                     print(f"Frame de maior deflexão visual ({frame_max_idx} - {tempo_max:.3f}s) salvo separadamente.")

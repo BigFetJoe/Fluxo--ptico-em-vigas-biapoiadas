@@ -29,9 +29,13 @@ com *g_k* = |*G_y*(*x*, *y*₀ + *k*)|. Se nenhuma amostra acima do limiar for u
 usa-se a primeira acima do limiar; se ela estiver na primeira ou na última linha da ROI, a
 posição inteira é mantida.
 
-[PENDENTE: detector alternativo de Canny com dois limiares (*τ_baixo*, *τ_alto*), localização
-pela histerese e refinamento sub-pixel pelo mesmo procedimento; modos "Sobel + parábola",
-"Canny + parábola" e "Canny puro" (ADR-003, Fase 3).]
+Como alternativa, a borda pode ser localizada pelo detector de Canny [@canny1986] aplicado à
+imagem suavizada, com limiares de histerese *τ_b* ≤ *τ_a* sobre a magnitude euclidiana do
+gradiente de Sobel 3×3: em cada coluna, toma-se o primeiro pixel de borda de cima para baixo,
+*y*₀. No modo "Canny + parábola", a posição é refinada pela mesma parábola sobre |*G_y*| em torno
+de *y*₀, desde que o perfil seja côncavo ali e o deslocamento seja inferior a 1 px; no modo
+"Canny puro", mantém-se *y*₀ inteiro (DM-009). Os três modos permitem separar o efeito da
+localização da borda do efeito do refinamento sub-pixel.
 
 ## 3.3 Série temporal e matriz de deslocamentos
 

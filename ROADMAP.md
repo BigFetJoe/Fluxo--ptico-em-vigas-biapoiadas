@@ -132,10 +132,11 @@ Correções pré-MVP trazidas pelos vídeos novos (2026-11-28, ensaio Sony de 06
   a ~435,7 fps e não 440 — erro de ~1 % nas frequências do dia 2. Confirmar com o parceiro
   (formulário) antes de regravar a referência.
 
-- ⬜ **Expor os parâmetros do detector**, hoje fixos no código: limiar de gradiente, kernel e
-  sigma do blur, `ksize` do Sobel, passo entre colunas (`step`), janela e ordem do
-  Savitzky-Golay.
-- ⬜ **Detector Canny como opção** (decidido em 2026-11-19), com **limiar baixo e limiar
+- 🟡 **Expor os parâmetros do detector** (2026-11-28): método, passo entre colunas, limiar do
+  Sobel e limiares do Canny já estão na interface (painel "Detecção de borda") e em
+  `ler_vibracoes(detector=...)`, registrados em `resultado['detector']`. Faltam: kernel e sigma
+  do blur, `ksize` do Sobel, janela e ordem do Savitzky-Golay.
+- ✅ **Detector Canny como opção** (implementado em 2026-11-28, DM-009), com **limiar baixo e limiar
   alto**: o Canny localiza a borda (histerese com os dois limiares) e a interpolação
   parabólica no |gradiente| refina a posição para sub-pixel. O detector Sobel atual continua
   disponível. Seletor de detector na interface: `Sobel + parábola` · `Canny + parábola` ·

@@ -41,10 +41,10 @@ def alternar_ROI(var, frame, root):
     """Mostra ou esconde o frame de parâmetros de morsa."""
     if var.get():
         frame.grid(row=1, column=1, columnspan=2, rowspan=3, padx=10, pady=5, sticky="nw")
-        root.geometry("700x600")  # aumenta a janela para caber o preview
+        root.geometry("760x780")  # aumenta a janela para caber o preview
     else:
         frame.grid_remove()
-        root.geometry("700x250")  # reduz a janela
+        root.geometry("760x420")  # reduz a janela
     
 
 def entrada_ROI(raiz, entry_video, cb_preview):
@@ -197,10 +197,10 @@ def alternar_escala(var, frame, root):
     if var.get():
         frame.grid(row=1, column=3, columnspan=2, rowspan=4, padx=10, pady=5, sticky="nw")
         # Aumentamos mais a janela para caber dois previews se ambos estiverem abertos
-        root.geometry("1100x650") 
+        root.geometry("1100x780") 
     else:
         frame.grid_remove()
-        root.geometry("700x250") # Retorna ao original (ou pelo menos esconde, o ideal seria avaliar se a Morsa está aberta, mas o Tkinter ajusta)
+        root.geometry("760x420") # Retorna ao original (ou pelo menos esconde, o ideal seria avaliar se a Morsa está aberta, mas o Tkinter ajusta)
 
 def entrada_escala(raiz, entry_video, cb_preview):
     """
@@ -306,3 +306,76 @@ def entrada_escala(raiz, entry_video, cb_preview):
     alternar_escala(tem_escala, frame_escala, raiz)
 
     return tem_escala, (entry_x1_esc, entry_x2_esc), (entry_y1_esc, entry_y2_esc), entry_altura
+
+
+# Painel de parâmetros do detector de borda (Fase 3; ver data_extraction.EdgeDetector)
+METODOS_UI = [
+    ("Sobel + parábola (padrão)", "sobel"),
+    ("Canny + parábola", "canny_parabola"),
+    ("Canny puro (1 px)", "canny"),
+]
+
+
+def entrada_detector(roottk, padrao):
+    """
+    Cria o painel do detector e devolve uma função que lê os campos e retorna o dict de
+    parâmetros para tools.ler_vibracoes(detector=...). A função levanta ValueError com uma
+    mensagem para o usuário se algum campo for inválido.
+    padrao: dict com os valores iniciais (tools.DETECTOR_PADRAO).
+    """
+    frame = tk.LabelFrame(roottk, text="Detecção de borda:", padx=8, pady=6)
+    frame.grid(row=6, column=0, columnspan=3, padx=10, pady=5, sticky='w')
+
+    rotulos = [r for r, _ in METODOS_UI]
+    valor_de = {r: v for r, v in METODOS_UI}
+    rotulo_de = {v: r for r, v in METODOS_UI}
+    var_metodo = tk.StringVar(value=rotulo_de.get(padrao.get('metodo', 'sobel'), rotulos[0]))
+
+    tk.Label(frame, text="Método:").grid(row=0, column=0, sticky='w')
+    tk.OptionMenu(frame, var_metodo, *rotulos).grid(row=0, column=1, columnspan=3, sticky='w')
+
+    def campo(rotulo, linha, coluna, valor):
+        tk.Label(frame, text=rotulo).grid(row=linha, column=coluna, sticky='w', padx=(0 if coluna == 0 else 10, 2))
+        e = tk.Entry(frame, width=7)
+        e.insert(0, str(valor))
+        e.grid(row=linha, column=coluna + 1, sticky='w')
+        return e
+
+    e_step = campo("Passo entre colunas (px):", 1, 0, padrao.get('step', 2))
+    e_sobel = campo("Limiar Sobel:", 1, 2, padrao.get('grad_threshold', 30.0))
+    e_baixo = campo("Canny limiar baixo:", 2, 0, padrao.get('canny_baixo', 50.0))
+    e_alto = campo("Canny limiar alto:", 2, 2, padrao.get('canny_alto', 150.0))
+    tk.Label(frame, text="Limiares do Canny e do Sobel usam escalas diferentes; não compare os números entre métodos.",
+             fg="gray30", font=("TkDefaultFont", 8)).grid(row=3, column=0, columnspan=4, sticky='w', pady=(4, 0))
+
+    def atualizar_estado(*_):
+        sobel = valor_de[var_metodo.get()] == 'sobel'
+        e_sobel.config(state=tk.NORMAL if sobel else tk.DISABLED)
+        for e in (e_baixo, e_alto):
+            e.config(state=tk.DISABLED if sobel else tk.NORMAL)
+
+    var_metodo.trace_add("write", atualizar_estado)
+    atualizar_estado()
+
+    def ler():
+        def num(e, nome, inteiro=False, minimo=0.0):
+            txt = e.get().strip().replace(',', '.')
+            try:
+                v = int(txt) if inteiro else float(txt)
+            except ValueError:
+                raise ValueError(f"{nome}: \"{txt}\" não é um número{' inteiro' if inteiro else ''}.")
+            if v < minimo:
+                raise ValueError(f"{nome} deve ser pelo menos {minimo}.")
+            return v
+        metodo = valor_de[var_metodo.get()]
+        params = {'metodo': metodo, 'step': num(e_step, "Passo entre colunas", inteiro=True, minimo=1)}
+        if metodo == 'sobel':
+            params['grad_threshold'] = num(e_sobel, "Limiar Sobel")
+        else:
+            baixo, alto = num(e_baixo, "Canny limiar baixo"), num(e_alto, "Canny limiar alto")
+            if baixo > alto:
+                raise ValueError("O limiar baixo do Canny deve ser menor ou igual ao alto.")
+            params.update(canny_baixo=baixo, canny_alto=alto)
+        return params
+
+    return ler

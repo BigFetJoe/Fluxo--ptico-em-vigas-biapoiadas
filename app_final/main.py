@@ -9,7 +9,7 @@ import widgets as wdg
 def main():
     janela = tk.Tk()
     janela.title("Extrator de dados de vibração")
-    janela.geometry("700x250")
+    janela.geometry("760x420")
 
     # --- Callbacks para UI ---
     def cmd_selecionar_video(entry_widget):
@@ -35,9 +35,10 @@ def main():
     # Widgets de morsa -> recebem a função de callback de preview
     tem_morsa, x_entries, y_entries = wdg.entrada_ROI(janela, entry_video, cb_gerar_preview)
     tem_escala, x_entries_esc, y_entries_esc, entry_altura = wdg.entrada_escala(janela, entry_video, cb_gerar_preview)
+    ler_detector = wdg.entrada_detector(janela, tll.DETECTOR_PADRAO)
 
     # --- Lógica de Processamento (Thread) ---
-    def processar_em_background(video_paths_str, taxa, fps_video, morsa_dict, escala_dict, base_pasta_saida, segundos_iniciais):
+    def processar_em_background(video_paths_str, taxa, fps_video, morsa_dict, escala_dict, base_pasta_saida, segundos_iniciais, params_detector):
         video_paths = [p.strip() for p in video_paths_str.split(';') if p.strip()]
         total_videos = len(video_paths)
         erros = []
@@ -52,7 +53,7 @@ def main():
 
                 # Status vai para o console; a UI só é tocada via janela.after (thread-safe)
                 resultado = tll.ler_vibracoes(video_path, pasta_saida, taxa, fps_video, morsa_dict, escala_dict,
-                                              segundos_iniciais, status_cb=print)
+                                              segundos_iniciais, status_cb=print, detector=params_detector)
                 for err in resultado['erros']:
                     erros.append((os.path.basename(video_path), err))
                 if resultado['freq_hz'] is not None:
@@ -143,6 +144,12 @@ def main():
                 messagebox.showerror("Erro", "Verifique os parâmetros de calibração de escala (coordenadas inteiras, altura numérica).")
                 return
 
+        try:
+            params_detector = ler_detector()
+        except ValueError as e:
+            messagebox.showerror("Erro", f"Parâmetros do detector: {e}")
+            return
+
         # Caminho de saída (padrão ou perguntar? Por enquanto padrão, melhoria futura: perguntar)
         pasta_saida = os.path.join(os.getcwd(), "frames_saida")
         
@@ -151,7 +158,7 @@ def main():
         
         t = threading.Thread(
             target=processar_em_background,
-            args=(v_paths_str, taxa, fps_video, morsaDict, escalaDict, pasta_saida, segundos_iniciais),
+            args=(v_paths_str, taxa, fps_video, morsaDict, escalaDict, pasta_saida, segundos_iniciais, params_detector),
             daemon=True
         )
         t.start()

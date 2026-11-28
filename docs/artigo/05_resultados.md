@@ -22,6 +22,10 @@ errou menos de 0,5 %. Num registro sintético em que só 40 % do tempo tinha vib
 inferior a 3 %. No ensaio de referência (Seção 5.2), o valor eficaz do registro inteiro daria
 55 % da amplitude do trecho forçado, por causa dos trechos em repouso.
 
+**Detector de Canny.** Na mesma borda sintética, o modo "Canny + parábola" (limiares 50/150)
+errou no máximo 0,015 px, como o Sobel; o "Canny puro", até 0,5 px, como esperado de uma
+posição inteira. (Fonte: `tests/test_canny.py`.)
+
 ## 5.2 Ensaio de referência (câmera industrial)
 
 | Grandeza | Valor |
@@ -39,6 +43,18 @@ A diferença entre os dois métodos de frequência (0,106 Hz = 0,45 Δ*f*) é co
 frequência real entre dois bins. [PENDENTE: com taxa efetiva de 435,7 quadros/s, todas as
 frequências deste ensaio seriam 1 % menores; confirmar.] [PENDENTE: comparação com o
 acelerômetro; escala em mm.]
+
+**Comparação de detectores no ensaio de referência** (passo 2 px; Canny com limiares 50/150):
+
+| Detector | *f* (Hz) | EVR (%) | *R²* livre | Amplitude máx. (px) |
+|---|---|---|---|---|
+| Sobel + parábola | 44,7680 | 99,96 | 0,99988 | 7,494 |
+| Canny + parábola | 44,7678 | 99,51 | 0,99987 | 7,495 |
+| Canny puro | 44,7676 | 98,24 | 0,99955 | 7,463 |
+
+A frequência é insensível ao detector (diferença inferior a 0,001 Hz), enquanto o EVR cai
+sem refinamento sub-pixel: a quantização em pixels inteiros age como ruído não correlacionado
+entre colunas, que a SVD separa do primeiro componente. [PENDENTE: varredura dos limiares.]
 
 ## 5.3 Primeiro clipe da câmera 4K
 
