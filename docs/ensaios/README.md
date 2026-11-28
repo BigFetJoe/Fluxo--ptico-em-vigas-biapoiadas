@@ -8,6 +8,7 @@ projeto, pastas `vídeos*/`); aqui ficam só os metadados, que o artigo precisa 
 | Dia 2 | [dia2_ordem_de_gravacao.txt](dia2_ordem_de_gravacao.txt) | fps 440, exposição 1876 µs, 6 posições (shaker/centro × 290/215/155 cm) |
 | Dia 3 | — | `setup gravação 3.txt` original está **vazio**: setup não registrado |
 | Exemplos para reunião | — | sem anotações; os MP4 declaram 200 fps (fps real desconhecido) |
+| 2026-07-06 (Sony PXW-Z200) | [2026-07-06_sony_ficha.md](2026-07-06_sony_ficha.md), [inventário](2026-07-06_sony_inventario.csv) | 4K a 119,88 fps; fatorial excitação × iluminação × enquadramento × posição; formulário pendente |
 
 ## Ficha de ensaio (preencher para cada gravação nova)
 

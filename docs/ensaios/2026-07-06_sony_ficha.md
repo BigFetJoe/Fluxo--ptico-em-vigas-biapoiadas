@@ -1,0 +1,62 @@
+# Ensaio de 2026-07-06 — Sony PXW-Z200
+
+Pasta dos vídeos (fora do repo): `vídeos experimento 2026-07-06 sony/` (antes `videos gva pro`).
+Inventário completo dos 57 arquivos: [2026-07-06_sony_inventario.csv](2026-07-06_sony_inventario.csv)
+(gerado por `app_final/inventario_videos.py`).
+
+Fontes: metadados XML da câmera (`C####M01.XML`) e cartões escritos à mão no início dos clipes
+(lidos em 2026-11-28). Lacunas: formulário enviado ao parceiro de pesquisa
+(https://claude.ai/artifact/DDFXTE4rPyGZn5CF2C3UAd). **Pendente: respostas.**
+
+## Câmera (dos metadados)
+
+| Campo | Valor |
+|---|---|
+| Câmera | Sony PXW-Z200, série 5000072 |
+| Clipes da viga (C1293–C1330) | 3840 × 2160, **119,88 fps** (captura = formato), AVC H.264 High @L6, 8 bits, rec709 |
+| Clipes C1274–C1292 | 1920 × 1080, 59,94 fps, AVC100 4:2:2 10 bits; **vasos de planta, não a viga** (outro experimento?) |
+| Relógio da câmera | UTC−5 (Brasília é UTC−3): horários possivelmente deslocados |
+| FPS do contêiner | igual ao fps real (diferente da Basler do dia 2) |
+| Obturador, ISO/ganho, íris, zoom, foco, estabilização | **não constam no XML** — formulário. A trilha de metadados por frame do MP4 (Sony "rtmd") pode conter parte disso; ler exige `exiftool` |
+| Leitura com OpenCV | 22,7 ms/frame (4K) — ~4 min por clipe de 90 s só para decodificar |
+
+## Cena
+
+Viga fina (aparentemente barra redonda escura) sobre dois apoios laranja; shaker Brüel & Kjær
+Vibration Exciter Type 4809 sob a viga, ligado por haste; acelerômetro sobre a viga junto ao
+shaker; refletor LED à frente; a partir do C1298, um segundo sensor pendurado acima da viga.
+
+## Clipes da viga (dos cartões)
+
+Planejamento fatorial aparente: **excitação** (seno 20 Hz no 1º modo · ruído branco · "pontual")
+× **iluminação** (sem · meia/média · alta/completa) × **enquadramento** (aberto · zoom) ×
+**posição** ("Pos 8" · "Pos 17" · não indicada).
+
+| Clipe | Plano | Duração | Cartão |
+|---|---|---|---|
+| C1293–C1299 | aberto | 11–90 s | sem cartão (C1293 sem refletor; C1294–C1297, C1299 com refletor; C1298 aparece o 2º sensor) |
+| C1300 | aberto | 91 s | cartão ilegível |
+| C1301 / C1302 / C1303 | aberto | ~90 s | 1º modo – seno 20 Hz · sem luz / meia luz / luz completa |
+| C1304 / C1305 / C1306 | aberto | ~90 s | Pontual · primeiro modo · sem luz / meia luz / luz alta |
+| C1307 / C1308 / C1309 | aberto | 72 / 34 / 69 s | Pos 8 · ruído branco · sem luz · takes 1 / 2 / 3 |
+| C1310 / C1311 | aberto | ~70 s | Pos 8 · ruído branco · meia luz / luz alta |
+| C1312 / C1313 / C1314 | aberto | ~70 s | Pos 8 · 1º modo – seno "20,?? Hz" · sem luz / média / alta |
+| C1315 / C1316 / C1317 | aberto | ~69 s | ruído branco · sem luz / média / alta |
+| C1318 | zoom | 3 s | ruído branco · sem luz (interrompido?) |
+| C1319 / C1320 / C1321 | zoom | ~19 s | ruído branco · sem luz / média / alta |
+| C1322 / C1323 / C1324 | zoom | ~20 s | 1º modo – seno 20 Hz · sem luz / média / alta |
+| C1325 / C1326 / C1327 | zoom | ~70 s | Pos 17 · 1º modo – seno 20 Hz · luz 0 / média / alta |
+| C1328 / C1329 / C1330 | zoom | ~77 s | Pos 17 · ruído branco · sem luz / média / alta |
+
+## Implicações para o processamento (a confirmar com o formulário)
+
+- **Aliasing:** com f₁ ≈ 20 Hz e fs = 119,88 Hz (Nyquist 59,94 Hz), o 1º modo tem 6 amostras
+  por ciclo. Numa viga biapoiada, f₂ ≈ 4 f₁ ≈ 80 Hz e f₃ ≈ 9 f₁ ≈ 180 Hz ficam acima do
+  Nyquist e aparecem dobrados em ≈ 40 Hz e ≈ 60 Hz. Com **ruído branco** (excita todos os
+  modos), esses alias aparecem no espectro; o 1º modo não é afetado, mas picos espúrios
+  precisam ser explicados.
+- **Obturador de cortina (rolling shutter):** sensores CMOS desta câmera leem as linhas em
+  sequência; cada linha da imagem é de um instante ligeiramente diferente. Para uma viga
+  horizontal o efeito é pequeno (a borda ocupa poucas linhas), mas deve ser citado.
+- **Estabilização eletrônica**, se ligada, inutiliza a medição de deslocamento.
+- **Custo:** decodificar 4K domina o tempo de processamento (ver ROADMAP).

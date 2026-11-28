@@ -114,6 +114,18 @@ Meta (< 3 s no caso de referência) **atingida**.
 
 ## Fase 3 — Parâmetros na interface ⬜
 
+Correções pré-MVP trazidas pelos vídeos novos (2026-11-28, ensaio Sony de 06/07):
+
+- ⬜ **Ler o fps real dos metadados** quando houver XML da Sony (`inventario_videos.ler_xml_sony`)
+  e mostrar na interface a fonte do fps; avisar quando o fps do contêiner divergir.
+- ⬜ **Decodificação 4K é o novo gargalo** (22,7 ms/frame contra ~0,2 ms da Basler): avaliar
+  decodificação por hardware (`CAP_PROP_HW_ACCELERATION`), ler com FFmpeg já recortando a ROI
+  (`-vf crop`) e em escala de cinza, e paralelizar por vídeo.
+- ⬜ **Aviso de aliasing** na interface: dado o fps e a faixa de frequências esperada, indicar
+  onde os modos acima do Nyquist vão aparecer dobrados.
+- ⬜ **Inventário automático** de uma pasta de vídeos (já existe `inventario_videos.py`) como
+  primeira etapa da análise em lote.
+
 - ⬜ **Expor os parâmetros do detector**, hoje fixos no código: limiar de gradiente, kernel e
   sigma do blur, `ksize` do Sobel, passo entre colunas (`step`), janela e ordem do
   Savitzky-Golay.
@@ -195,6 +207,8 @@ está em [docs/rigor_metodologico.md](docs/rigor_metodologico.md) (§ entre par�
 ### Desenho do experimento
 - ⬜ **Protocolo definido antes de rodar**: parâmetros, faixas, métricas e critério de "ótimo" (§4) · *Fase 4*
 - ⬜ **Fatorial** (resolução × limiar baixo × limiar alto) + **Sobol/Morris** com LHS (§4) · *Fase 4*
+- ⬜ **Iluminação como fator** (§4): o ensaio de 06/07 já varia sem/média/alta luz em cada
+  excitação e enquadramento — fator pronto para a análise de sensibilidade · *Fase 4*
 - ⬜ **Repetições**: média ± desvio e IC entre as 2 tomadas × 6 posições; ANOVA com tamanho de efeito (§4, §8) · *Fase 4*
 - ⬜ **Resolução física × digital**: 3 distâncias de câmera contra `cv2.resize` (§4) · *Fase 4*
 - ⬜ **Parâmetros em unidades físicas ou normalizadas** ao reduzir a resolução (passo em mm,
@@ -212,6 +226,10 @@ está em [docs/rigor_metodologico.md](docs/rigor_metodologico.md) (§ entre par�
   medida (borda ideal, sem ruído/borrão): ≤ 0,015 px; falta com ruído, borrão e compressão
 - ⬜ **Movimento da câmera/tripé**: subtrair o deslocamento de uma referência fixa da cena (§8) · *Fase 3*
 - ⬜ **Borrão de movimento**: comparar velocidade da viga × tempo de exposição (1876 µs) (§8) · *texto*
+- ⬜ **Obturador de cortina (rolling shutter)** da Sony: cada linha é de um instante diferente;
+  estimar o efeito na borda e citar (§8) · *texto*
+- ⬜ **Estabilização eletrônica** e correção de distorção da câmera: confirmar desligadas
+  (formulário) — se ligadas, a medição de deslocamento é inválida · *ensaios*
 - ⬜ **Compressão do vídeo** (H.264 com perdas) como fonte de erro sub-pixel (§8) · *ensaios / Fase 4*
 - ⬜ **Piso de ruído do método** (§8) · *Fase 1/2* — não precisa de ensaio novo: os trechos de
   repouso do início e do fim de cada vídeo servem. Primeira leitura no caso de referência:
