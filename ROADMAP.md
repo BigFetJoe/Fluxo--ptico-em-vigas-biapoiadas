@@ -263,6 +263,9 @@ está em [docs/rigor_metodologico.md](docs/rigor_metodologico.md) (§ entre par�
 
 ## Fase 5 — Artigo ⬜
 
+- ✅ Documentação acadêmica paralela iniciada em `docs/artigo/` (2026-11-28): seções 0–7 e
+  referências, com o que já foi feito e `[PENDENTE: …]` no que falta. Atualizar a cada fase.
+
 - ⬜ Script único que regenera todas as figuras e tabelas do artigo.
 - ⬜ Fixar versões das dependências e marcar o commit usado (tag `v1.0-artigo`).
 - ⬜ Publicar dados (Zenodo, com DOI) e citar código e dados.

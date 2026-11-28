@@ -1,0 +1,110 @@
+# 3. Método
+
+O método transforma um vídeo da viga em vibração numa matriz de deslocamentos espaço-tempo e
+extrai dela a frequência fundamental e a forma modal. Está implementado em Python (OpenCV,
+NumPy, SciPy) em `app_final/`; as escolhas que afetam os resultados estão registradas como
+DM-NNN em `docs/decisoes_metodologicas.md`.
+
+## 3.1 Região de interesse e calibração de escala
+
+Em cada quadro, convertido para tons de cinza, recorta-se uma região de interesse (ROI)
+retangular que contém a borda superior da viga, definida em porcentagem das dimensões do quadro.
+O fator de escala *s* (mm/px) é obtido de uma região de altura conhecida *h* da viga: em cada
+coluna da região, localizam-se a primeira e a última borda (máximos do gradiente vertical) e
+*s = h / ⟨Δy⟩*, sendo ⟨Δy⟩ a altura média em pixels. Sem calibração, os resultados ficam em
+pixels.
+
+## 3.2 Detecção da borda com precisão sub-pixel
+
+Para cada coluna *x* da ROI, tomada a cada *p* pixels (passo; *p* = 2 nos resultados
+apresentados), a imagem é suavizada por um filtro gaussiano 5×5 e derivada na vertical pelo
+operador de Sobel 3×3, obtendo-se |*G_y*(*x*, *y*)|. A borda superior é o primeiro máximo local
+(de cima para baixo) de |*G_y*| acima de um limiar *τ* (*τ* = 30 níveis de cinza por pixel nos
+resultados apresentados). A posição é refinada pela parábola que passa pelos três valores em
+torno do máximo *y*₀:
+
+$$ \hat{y} = y_0 + \frac{1}{2}\,\frac{g_{-1} - g_{+1}}{g_{-1} - 2g_0 + g_{+1}}, $$
+
+com *g_k* = |*G_y*(*x*, *y*₀ + *k*)|. Se nenhuma amostra acima do limiar for um máximo local,
+usa-se a primeira acima do limiar; se ela estiver na primeira ou na última linha da ROI, a
+posição inteira é mantida.
+
+[PENDENTE: detector alternativo de Canny com dois limiares (*τ_baixo*, *τ_alto*), localização
+pela histerese e refinamento sub-pixel pelo mesmo procedimento; modos "Sobel + parábola",
+"Canny + parábola" e "Canny puro" (ADR-003, Fase 3).]
+
+## 3.3 Série temporal e matriz de deslocamentos
+
+As posições *ŷ*(*x*, *t_i*), com *t_i = i/f_q* (*f_q*: taxa de quadros), formam uma matriz
+tempo × coluna. Quadros em que a borda não foi detectada numa coluna são preenchidos por spline
+cúbica no tempo (ou interpolação linear, com menos de quatro leituras), seguida de extensão
+pelos valores vizinhos nas extremidades. A confiabilidade de cada coluna é a fração de quadros
+com detecção válida. O deslocamento é obtido subtraindo-se de cada coluna a sua média temporal
+e convertendo-se para milímetros pelo fator *s*. Com subamostragem de 1 a cada *N* quadros, a
+taxa efetiva é *f_s* = *f_q*/*N*, estimada pela mediana dos intervalos entre instantes (DM-002).
+
+## 3.4 Estimação da frequência fundamental
+
+De cada coluna da matriz **Y** ∈ ℝ^(T×N) remove-se a tendência linear por mínimos quadrados,
+eliminando derivas lentas da câmera e da iluminação (DM-004). A matriz resultante é decomposta,
+**Y** = **UΣV**ᵀ, e toma-se como sinal temporal representativo o primeiro componente, *u₁σ₁*.
+O espectro é obtido pela transformada discreta de Fourier de *u₁σ₁* ponderado por uma janela de
+Hann. A frequência fundamental é a do maior pico fora da componente contínua, refinada pela
+interpolação parabólica do logaritmo da magnitude nos três bins em torno do pico (DM-003):
+
+$$ \hat{f} = \left(k + \frac{1}{2}\,\frac{\ln|X_{k-1}| - \ln|X_{k+1}|}{\ln|X_{k-1}| - 2\ln|X_k| + \ln|X_{k+1}|}\right)\frac{f_s}{T}. $$
+
+Reportam-se também a resolução espectral Δ*f* = *f_s*/*T* e a razão de variância explicada do
+primeiro componente, EVR = σ₁²/Σσᵢ².
+
+## 3.5 Forma modal
+
+A forma modal é o primeiro vetor singular espacial, **v₁**, escalado para deslocamento físico.
+Como os ensaios não são estacionários (repouso, vibração forçada, vibração livre e repouso; ver
+Seção 4), a escala usa a amplitude típica do trecho de vibração forte: com
+*e*(*t*) = |ℋ{*u₁*}(*t*)| a envoltória de Hilbert do componente temporal, o trecho ativo é o
+conjunto de instantes com *e*(*t*) ≥ 0,5·P₉₉(*e*), e
+
+$$ \hat{\phi}(x_j) = \sigma_1\, v_{1j}\; \mathrm{mediana}_{t\,\in\,\text{ativo}}\, e(t) \qquad \text{(DM-005).} $$
+
+O sinal, arbitrário na SVD, é fixado de modo que o ponto de maior amplitude seja positivo
+(DM-006). Para visualização, a forma é suavizada por um filtro de Savitzky-Golay
+(janela 51, ordem 3) [@savitzky1964].
+
+## 3.6 Comparação com a forma teórica
+
+São calculadas duas comparações com o primeiro modo da viga biapoiada (Seção 2.1):
+
+1. **Ajuste livre:** mínimos quadrados de *A* sin(π*x*/*L* + φ) + *C* sobre a forma suavizada,
+   com *A*, *L*, φ e *C* livres, reportando *R²*. Por ter quatro parâmetros livres, esse ajuste
+   discrimina pouco (*R²* = 0,9999 no caso de referência).
+2. **Geometria fixa:** com o vão *L* e a posição *x*₀ da borda esquerda da ROI no vão, cada
+   coluna corresponde à posição *s_j* = *x*₀ + *x_j*·*s*; compara-se a forma **não suavizada**
+   com sin(π*s_j*/*L*) pelo MAC e pelo *R²* com apenas a amplitude ajustada (DM-007).
+   [PENDENTE: geometria da viga.]
+
+## 3.7 Diagnóstico de cintilação
+
+Iluminação alimentada pela rede de 60 Hz pode variar de brilho a 120 Hz, o que deslocaria a
+borda detectada. Em cada ensaio, o brilho médio do quadro inteiro é analisado (Hann + FFT) na
+frequência aparente de 120 Hz após a amostragem, |((120 + *f_s*/2) mod *f_s*) − *f_s*/2|; um
+pico com relação sinal-ruído acima de 10 dB gera um aviso. Quando a frequência aparente fica
+abaixo de max(1 Hz, 5Δ*f*), o teste é declarado não aplicável, pois a cintilação não se
+distingue de deriva lenta de brilho (DM-008).
+
+## 3.8 Verificação da implementação
+
+A implementação é verificada em três níveis: (i) testes unitários com imagens sintéticas de
+borda em posição sub-pixel conhecida e com sinais modais sintéticos de frequência, forma e
+amplitude conhecidas; (ii) teste de regressão, que reprocessa um ensaio de referência e
+compara frequência, EVR, *R²*, forma modal e estatísticas da matriz com valores gravados
+(tolerância relativa 10⁻⁶); (iii) testes de equivalência entre a implementação otimizada e a
+original. Toda mudança de método que altera resultados é registrada como DM-NNN e acompanhada
+da regravação justificada dos valores de referência.
+
+## 3.9 Custo computacional
+
+A detecção é vetorizada por coluna (máscara de máximos locais e primeira ocorrência por
+coluna), o gradiente é calculado em inteiros de 16 bits (exato para imagens de 8 bits) e a
+série temporal é montada uma única vez como matriz densa. O tempo de processamento é medido
+por etapa (`app_final/benchmark.py`, mediana de três execuções).

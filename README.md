@@ -128,6 +128,8 @@ app_final/                  aplicativo
   tests/                    testes pytest + referência da regressão
 benchmarks/historico.csv    histórico de desempenho por commit
 docs/                       arquitetura, rigor metodológico e decisões metodológicas (DM-NNN)
+  artigo/                   documentação acadêmica: o projeto escrito como artigo (em construção)
+  ensaios/                  fichas e inventários dos ensaios
 ROADMAP.md                  plano de desenvolvimento
 requirements.txt            dependências (requirements-dev.txt: + pytest)
 ```
