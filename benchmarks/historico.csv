@@ -1,3 +1,4 @@
 data;commit;maquina;python;n_execucoes;total_s;leitura_video;deteccao_borda;acumulo_serie;jpg_visualizacao;csv_longo;csv_matriz;serie_dataframe;frame_maior_deflexao;grafico_integridade;fft;forma_modal;calibracao_escala;nota
 2026-11-25T15:11:37;daf8b41;DESKTOP-IGF8J4K;3.15.2;3;14,945;0,534;4,996;0,351;1,281;4,442;1,584;0,615;0,031;0,048;0,384;0,473;0,000;linha de base (antes das otimizações da Fase 2)
 2026-11-26T15:32:30;14bf61d;DESKTOP-IGF8J4K;3.15.2;3;15,150;0,470;5,282;0,346;1,245;4,405;1,499;0,592;0,032;0,047;0,511;0,447;0,000;Fase 1 rigor: Hann+interp, detrend, amplitude envoltoria, MAC, cintilacao
+2026-11-28T15:31:00;1c896d3;DESKTOP-IGF8J4K;3.15.2;3;2,814;0,432;0,942;0,008;0,033;0,002;0,695;0,080;0,033;0,046;0,172;0,229;0,000;Fase 2: detector vetorizado+Sobel int16, serie densa, grab(), JPG amostrado, CSV longo opcional, cache SVD, plotly.js compartilhado

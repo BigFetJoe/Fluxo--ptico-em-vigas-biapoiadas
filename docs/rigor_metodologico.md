@@ -167,6 +167,13 @@ Cuidados para o Canny ser comparável:
   efeito (η²), não só o p-valor.
 - **Custo computacional.** Tempo de processamento é uma resposta útil para quem vai usar o
   método: uma fronteira de Pareto erro × tempo mostra as configurações que valem a pena.
+- **Pontos vizinhos não são independentes.** O detector suaviza a imagem (Gaussiana 5×5) e o
+  Sobel combina 3 colunas; com `step` = 2 px, cada ponto da forma modal compartilha
+  informação com os vizinhos (resolução espacial efetiva ≈ 5 px, não 2 px). Isso importa
+  ao (a) contar graus de liberdade em testes estatísticos e intervalos de confiança sobre a
+  forma, (b) interpretar o MAC (muitos pontos correlacionados parecem mais evidência do que
+  são) e (c) variar o `step` na análise de sensibilidade: abaixo de ~5 px, o ganho de
+  informação é pequeno.
 - **Ruído do método (piso).** Um vídeo da viga **parada** dá a incerteza mínima do
   deslocamento medido (desvio padrão das posições). Bom para reportar resolução efetiva em
   mm e para definir o menor deslocamento detectável.

@@ -1,12 +1,15 @@
 import numpy as np
 import pandas as pd
 from dataclasses import dataclass, field
-from typing import List, Protocol, Tuple, Optional, Any
-import os
+from typing import List, Tuple, Optional
 import cv2
 
-# arquivo de processamento de dados:
-# importa de tools e realmente efetua o processamento com os frames do vídeo vindos do widget
+# Núcleo de medição: detecção da borda superior da viga (sub-pixel) e acumulação da série
+# temporal de cada coluna. Versão otimizada (Fase 2, 2026-11-28): mesmo algoritmo e mesmos
+# resultados da versão original (guardada em tests/implementacao_referencia.py e conferida
+# por tests/test_equivalencia_fase2.py), com o laço por coluna vetorizado em NumPy e a
+# série guardada como matriz densa.
+
 
 @dataclass
 class FrameData:
@@ -19,89 +22,95 @@ class FrameData:
     # Using float because sub-pixel detection might return non-integers
     edge_points: List[Tuple[float, float]] = field(default_factory=list)
 
-@dataclass
-class PointData:
-    x_coord: int  # Posição fixa X na imagem (em pixels)
-    y_values: List[float] = field(default_factory=list) # O deslocamento y encontrado
-    timestamps: List[float] = field(default_factory=list) # O tempo exato
-    
-    # Novos atributos de rastreamento de confiabilidade
-    leituras_validas: int = 0
-    frames_invalidos: List[int] = field(default_factory=list)
-    confiabilidade: float = 0.0
-
 
 class EdgeDetector:
     """
-    Edge detector using Sobel Y gradient and parabolic interpolation for sub-pixel precision.
-    Substitui a versão baseada em cv2.Canny.
+    Borda superior da viga, por coluna: Gaussian blur 5×5 → Sobel-Y (ksize 3) → |grad| >
+    limiar → primeiro máximo local de cima para baixo → interpolação parabólica de 3 pontos
+    para a posição sub-pixel.
+
+    Regras de desempate (idênticas à versão original):
+    - se nenhuma amostra acima do limiar for máximo local, usa a primeira acima do limiar;
+    - se essa amostra estiver na primeira ou na última linha, devolve a posição inteira (sem
+      parábola, que precisaria dos vizinhos).
     """
     def __init__(self, step: int = 2, grad_threshold: float = 30.0):
         self.step = step
         self.grad_threshold = grad_threshold
 
-    def detect(self, image_roi: np.ndarray) -> Tuple[List[Tuple[float, float]], np.ndarray]:
-        # Aplicar blur para atenuar ruído de alta frequência
+    def detect_arrays(self, image_roi: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+        """Versão vetorizada: devolve (xs, ys) como arrays float64, em ordem crescente de x."""
         blur = cv2.GaussianBlur(image_roi, (5, 5), 0)
-        
-        # Gradiente vertical com Sobel (64-bit float para precisão)
-        grad_y = cv2.Sobel(blur, cv2.CV_64F, 0, 1, ksize=3)
-        grad_abs = np.abs(grad_y)
-        
+        # Sobel em int16: com entrada uint8 e ksize 3, |grad| ≤ 4·255 = 1020, então o resultado
+        # é exatamente o mesmo inteiro que em float64, calculado bem mais rápido.
+        grad = cv2.Sobel(blur, cv2.CV_16S, 0, 1, ksize=3)
         h, w = image_roi.shape
-        pontos = []
-        
-        for x in range(0, w, self.step):
-            col_grad = grad_abs[:, x]
-            
-            # Localizar índices onde o gradiente passa do limiar estipulado
-            ys = np.where(col_grad > self.grad_threshold)[0]
-            if len(ys) == 0:
-                continue
-                
-            # Procurar o primeiro pico local que represente a borda superior
-            y_peak = -1
-            for y in ys:
-                if 0 < y < h - 1:
-                    # Condição de pico local
-                    if col_grad[y] >= col_grad[y-1] and col_grad[y] >= col_grad[y+1]:
-                        y_peak = y
-                        break
-                        
-            if y_peak == -1:
-                # Fallback: pega a primeira amostra acima do threshold que não caiba num pico ideal
-                y_peak = ys[0]
-                if y_peak <= 0 or y_peak >= h - 1:
-                    pontos.append((float(x), float(y_peak)))
-                    continue
-                    
-            # Interpolação parabólica (fórmula de sub-pixel)
-            g1 = col_grad[y_peak - 1]
-            g2 = col_grad[y_peak]
-            g3 = col_grad[y_peak + 1]
-            
-            denominador = (g1 - 2*g2 + g3)
-            if denominador != 0:
-                # O ajuste de sub-pixel na grade do pixel base y_peak
-                offset = 0.5 * (g1 - g3) / denominador
-                sub_y = float(y_peak) + offset
-            else:
-                sub_y = float(y_peak)
-                
-            pontos.append((float(x), sub_y))
-            
-        # Gera a imagem de visualização
+        colunas = np.arange(0, w, self.step)
+        G = np.abs(grad[:, ::self.step]).astype(np.float64)   # h × n_colunas
+        acima = G > self.grad_threshold
+
+        tem_borda = acima.any(axis=0)
+        # Máximo local (>= aos dois vizinhos), só nas linhas internas
+        pico = np.zeros_like(acima)
+        if h >= 3:
+            pico[1:-1] = (G[1:-1] >= G[:-2]) & (G[1:-1] >= G[2:])
+        candidato = acima & pico
+        tem_pico = candidato.any(axis=0)
+        # Primeira ocorrência por coluna (argmax de booleanos devolve o primeiro True)
+        y_pico = np.where(tem_pico, candidato.argmax(axis=0), acima.argmax(axis=0))
+
+        sel = np.nonzero(tem_borda)[0]
+        xs = colunas[sel].astype(np.float64)
+        yp = y_pico[sel]
+        ys = yp.astype(np.float64)
+
+        interno = (yp > 0) & (yp < h - 1)
+        idx = np.nonzero(interno)[0]
+        if idx.size:
+            c = sel[idx]
+            y0 = yp[idx]
+            g1 = G[y0 - 1, c]
+            g2 = G[y0, c]
+            g3 = G[y0 + 1, c]
+            den = g1 - 2 * g2 + g3
+            ok = den != 0
+            offset = np.zeros(idx.size)
+            offset[ok] = 0.5 * (g1[ok] - g3[ok]) / den[ok]
+            ys[idx] = y0 + offset
+        return xs, ys
+
+    @staticmethod
+    def visualizar(image_roi: np.ndarray, xs: np.ndarray, ys: np.ndarray) -> np.ndarray:
+        """Imagem BGR com os pontos detectados em vermelho (arredondados só para desenhar)."""
         img_vis = cv2.cvtColor(image_roi, cv2.COLOR_GRAY2BGR)
-        for p in pontos:
-            # Desenha em vermelho os pontos encontrados (arredondando apenas pra tela)
-            cv2.circle(img_vis, (int(p[0]), int(round(p[1]))), 1, (0, 0, 255), -1)
-            
+        for x, y in zip(xs, ys):
+            cv2.circle(img_vis, (int(x), int(round(y))), 1, (0, 0, 255), -1)
+        return img_vis
+
+    def detect(self, image_roi: np.ndarray, gerar_visualizacao: bool = True):
+        """
+        Interface original: devolve (lista de (x, y), imagem de visualização ou None).
+        """
+        xs, ys = self.detect_arrays(image_roi)
+        pontos = list(zip(xs.tolist(), ys.tolist()))
+        img_vis = self.visualizar(image_roi, xs, ys) if gerar_visualizacao else None
         return pontos, img_vis
+
 
 class VibrationTimeSeries:
     """
-    Core class to accumulate vibration data and handle physical conversions.
-    Agora baseada em pontos (PointData) no lugar de frames.
+    Acumula as bordas detectadas frame a frame e converte em deslocamentos físicos.
+
+    Guarda, por frame, os arrays (xs, ys); a matriz densa tempo × coluna é montada uma vez
+    em to_dataframe() (resultado em cache até o próximo add_frame).
+
+    Regras (idênticas à versão original):
+    - colunas identificadas por int(x), na ordem em que aparecem pela primeira vez;
+    - um frame conta como inválido para uma coluna só depois que ela apareceu;
+      confiabilidade = válidas / (válidas + inválidas) × 100;
+    - lacunas: spline cúbica (pandas, sobre o índice) se houver > 3 leituras, senão linear;
+      depois bfill/ffill;
+    - deslocamento = y − média temporal da coluna; em mm = × scale_factor.
     """
     def __init__(self, fps: float = 30.0, scale_factor: float = 1.0):
         """
@@ -110,121 +119,129 @@ class VibrationTimeSeries:
         """
         self.fps = fps
         self.scale_factor = scale_factor
-        
-        # Armazenamento orientado a coordenada X
-        # chave: x (int), valor: PointData
-        self.points_store: dict[int, PointData] = {}
-        
-        # Manter controle do tempo global para evitar problemas de dados ausentes (missing data)
-        self.global_timestamps: set[float] = set()
+        self._frames: List[int] = []
+        self._xs: List[np.ndarray] = []
+        self._ys: List[np.ndarray] = []
+        self._cache_df: Optional[pd.DataFrame] = None
+        self._cache_resumo: Optional[pd.DataFrame] = None
 
-    def add_frame(self, frame_idx: int, points: List[Tuple[float, float]]):
-        """
-        Registers data for a specific frame, distributing it to individual points.
-        """
-        timestamp = frame_idx / self.fps
-        self.global_timestamps.add(timestamp)
-        
-        # Coleta todas os X detectados neste frame
-        detected_xs = set(int(p[0]) for p in points)
+    def add_frame(self, frame_idx: int, points):
+        """Registra os pontos de um frame: lista de (x, y) ou tupla de arrays (xs, ys)."""
+        if isinstance(points, tuple) and len(points) == 2 and isinstance(points[0], np.ndarray):
+            xs, ys = points
+        else:
+            arr = np.asarray(points, dtype=np.float64).reshape(-1, 2)
+            xs, ys = arr[:, 0], arr[:, 1]
+        self._frames.append(int(frame_idx))
+        self._xs.append(np.asarray(xs, dtype=np.float64).astype(np.int64))
+        self._ys.append(np.asarray(ys, dtype=np.float64))
+        self._cache_df = None
+        self._cache_resumo = None
 
-        for x, y in points:
-            x_int = int(x)
-            
-            # Se a coluna X for nova, cria a lixeirinha dela
-            if x_int not in self.points_store:
-                self.points_store[x_int] = PointData(x_coord=x_int)
-                
-            self.points_store[x_int].timestamps.append(timestamp)
-            self.points_store[x_int].y_values.append(y)
-            self.points_store[x_int].leituras_validas += 1
+    def _montar(self):
+        """Monta a matriz densa, preenche lacunas e calcula o DataFrame longo e o resumo."""
+        if not self._frames:
+            self._cache_df = pd.DataFrame()
+            self._cache_resumo = pd.DataFrame()
+            return
 
-        # Trata leitura inválida para os X que já conhecemos mas que não foram detectados AGORA
-        for known_x in self.points_store.keys():
-            if known_x not in detected_xs:
-                self.points_store[known_x].frames_invalidos.append(frame_idx)
+        # Instantes únicos e ordenados (como o conjunto global da versão original)
+        tempos_frames = np.array(self._frames, dtype=np.float64) / self.fps
+        tempos = np.unique(tempos_frames)
+        linha_do_frame = np.searchsorted(tempos, tempos_frames)
+
+        # Colunas na ordem da primeira aparição
+        ordem, primeira_linha_frame = [], {}
+        for k, xs in enumerate(self._xs):
+            for x in xs.tolist():
+                if x not in primeira_linha_frame:
+                    primeira_linha_frame[x] = k
+                    ordem.append(x)
+        if not ordem:
+            self._cache_df = pd.DataFrame()
+            self._cache_resumo = pd.DataFrame()
+            return
+        col_de_x = {x: j for j, x in enumerate(ordem)}
+        T, X = len(tempos), len(ordem)
+
+        Y = np.full((T, X), np.nan)
+        validas = np.zeros(X, dtype=np.int64)
+        presente = np.zeros((len(self._frames), X), dtype=bool)
+        for k, (xs, ys) in enumerate(zip(self._xs, self._ys)):
+            if xs.size == 0:
+                continue
+            j = np.fromiter((col_de_x[x] for x in xs.tolist()), dtype=np.int64, count=xs.size)
+            Y[linha_do_frame[k], j] = ys
+            presente[k, j] = True
+        validas = presente.sum(axis=0)
+
+        # Frames inválidos: frames (na ordem de chegada) após a 1ª aparição em que a coluna faltou
+        frames_arr = np.array(self._frames)
+        invalidos_por_col = []
+        for j, x in enumerate(ordem):
+            k0 = primeira_linha_frame[x]
+            faltou = ~presente[k0 + 1:, j]
+            invalidos_por_col.append(frames_arr[k0 + 1:][faltou].tolist())
+        n_invalidos = np.array([len(v) for v in invalidos_por_col])
+        confiabilidade = np.where(validas + n_invalidos > 0,
+                                  validas / np.maximum(validas + n_invalidos, 1) * 100, 0.0)
+
+        # Preenchimento de lacunas, só nas colunas que têm alguma
+        for j in np.nonzero(np.isnan(Y).any(axis=0))[0]:
+            s = pd.Series(Y[:, j])
+            if s.notna().sum() > 3:
+                s = s.interpolate(method='spline', order=3)
+            else:
+                s = s.interpolate(method='linear')
+            Y[:, j] = s.bfill().ffill().to_numpy()
+
+        media = Y.mean(axis=0)
+        desloc_px = Y - media
+        desloc_mm = desloc_px * self.scale_factor
+
+        # DataFrame longo: um bloco de T linhas por coluna, na ordem das colunas
+        self._cache_df = pd.DataFrame({
+            'time_sec': np.tile(tempos, X),
+            'y_px': Y.T.ravel(),
+            'displacement_px': desloc_px.T.ravel(),
+            'displacement_mm': desloc_mm.T.ravel(),
+            'posicao_x_pixels': np.repeat(np.array(ordem, dtype=np.int64), T),
+            'confiabilidade': np.repeat(confiabilidade, T),
+            'leituras_validas': np.repeat(validas, T),
+        })
+        self._cache_resumo = pd.DataFrame({
+            'posicao_x_pixels': ordem,
+            'confiabilidade': confiabilidade,
+            'leituras_validas': validas,
+            'n_frames_invalidos': n_invalidos,
+            'frames_invalidos': [str(v) for v in invalidos_por_col],
+        })
 
     def to_dataframe(self) -> pd.DataFrame:
         """
-        Exports the accumulated data to a pandas DataFrame.
-        Transações orientadas a coluna e preenchimento de furos ("buracos").
+        DataFrame longo (uma linha por instante × coluna) com y_px, deslocamento (px e mm),
+        confiabilidade e leituras válidas. A lista de frames inválidos de cada coluna fica em
+        resumo_colunas() (antes era repetida como texto em todas as linhas).
         """
-        if not self.points_store or not self.global_timestamps:
-            return pd.DataFrame()
-            
-        # Cria um DataFrame base apenas com a dimensão Tempo garantida.
-        sorted_timestamps = sorted(list(self.global_timestamps))
-        df_base = pd.DataFrame({"time_sec": sorted_timestamps})
-        
-        # Para montar as dezenas de gráficos em 3D, Plotly e Pandas usam melhor o formato
-        # 'Melted' (ou Long format). Faremos um Series de cada X intercalado com seu tempo
-        records = []
-        
-        for x_coord, point_data in self.points_store.items():
-            if not point_data.y_values:
-                continue
-                
-            # Calcula a confiabilidade independentemente
-            total_frames = point_data.leituras_validas + len(point_data.frames_invalidos)
-            if total_frames > 0:
-                point_data.confiabilidade = (point_data.leituras_validas / total_frames) * 100
-            else:
-                point_data.confiabilidade = 0.0
+        if self._cache_df is None:
+            self._montar()
+        return self._cache_df
 
-            # --- (COMENTADO CONFORME PEDIDO) LÓGICA DE DETECÇÃO DE BAIXA CONFIABILIDADE ---
-            # if point_data.confiabilidade < 50.0:  # Exemplo: descarta se menor que 50%
-            #     # Poderíamos dar 'continue' para ignorar o ponto
-            #     # continue 
-            #     # Ou salvar flag de descarte / cor vermelha para o plot:
-            #     # df_merged['plot_color'] = 'red'
-            # -------------------------------------------------------------------------------
+    def resumo_colunas(self) -> pd.DataFrame:
+        """Uma linha por coluna: confiabilidade, leituras válidas e lista de frames inválidos."""
+        if self._cache_resumo is None:
+            self._montar()
+        return self._cache_resumo
 
-            # Cria DataFrame temporário para esse ponto X
-            df_point = pd.DataFrame({
-                "time_sec": point_data.timestamps,
-                "y_px": point_data.y_values
-            })
-            
-            # Mescla com o tempo global (garante que todos os tempos existam para este X)
-            df_merged = pd.merge(df_base, df_point, on="time_sec", how="left")
-            
-            # Interpolação por spline cúbico para cobrir os quadros que falharam (apenas sobre dados da própria linha de tempo)
-            # Preenche primeiro dados faltantes com spline se possível
-            if df_merged['y_px'].notna().sum() > 3:  # spline cubic requer pelo menos 4 pontos
-                df_merged['y_px'] = df_merged['y_px'].interpolate(method='spline', order=3)
-            else:
-                df_merged['y_px'] = df_merged['y_px'].interpolate(method='linear')
-            
-            # Se ainda sobrou nulo (no começo ou fim do vídeo que spline/linear não pegam pra não extrapolar loucamente), joga pro valor mais próximo
-            df_merged['y_px'] = df_merged['y_px'].bfill().ffill()
-            
-            # Agora calcula a média inicial (posição estática - y_mean)
-            y_mean = df_merged['y_px'].mean()
-            
-            # Tendo o y_mean isolado da coluna do X, calcula o deslocamento pra essa fatia
-            df_merged['displacement_px'] = df_merged['y_px'] - y_mean
-            df_merged['displacement_mm'] = df_merged['displacement_px'] * self.scale_factor
-            
-            # Anexa as chaves em toda a coluna temporária para identificar o ponto e seus dados
-            df_merged['posicao_x_pixels'] = x_coord
-            df_merged['confiabilidade'] = point_data.confiabilidade
-            df_merged['leituras_validas'] = point_data.leituras_validas
-            df_merged['frames_invalidos'] = str(point_data.frames_invalidos)
-            
-            # Adiciona esses frames já descontados e preenchidos na lista de registros finais
-            records.append(df_merged)
-            
-        # Junta todos os Series de X em um único DataFrame longo novamente     
-        if records:
-            df_final = pd.concat(records, ignore_index=True)
-            return df_final
-        else:
+    def matriz(self) -> pd.DataFrame:
+        """Matriz espaço-tempo de deslocamentos (linhas = tempo, colunas = x em px), em mm."""
+        df = self.to_dataframe()
+        if df.empty:
             return pd.DataFrame()
+        return df.pivot(index='time_sec', columns='posicao_x_pixels', values='displacement_mm')
 
     def save_csv(self, filepath: str):
-        """
-        Persists data to CSV.
-        """
+        """CSV longo (formato brasileiro: ';' e ',')."""
         df = self.to_dataframe()
         if not df.empty:
             df.to_csv(filepath, index=False, sep=';', decimal=',')
@@ -232,15 +249,24 @@ class VibrationTimeSeries:
         else:
             print("No data to save.")
 
+    def save_resumo_csv(self, filepath: str):
+        """CSV com uma linha por coluna (confiabilidade e frames inválidos)."""
+        resumo = self.resumo_colunas()
+        if not resumo.empty:
+            resumo.to_csv(filepath, index=False, sep=';', decimal=',')
+
     def save_matrix_csv(self, filepath: str):
         """
-        Exports the matrix of points along x by displacement in a CSV, 
+        Exports the matrix of points along x by displacement in a CSV,
         where columns are the points and rows are the displacements.
         """
-        df = self.to_dataframe()
-        if not df.empty:
-            matriz_df = df.pivot(index='time_sec', columns='posicao_x_pixels', values='displacement_mm')
-            matriz_df.to_csv(filepath, sep=';', decimal=',')
+        matriz_df = self.matriz()
+        if not matriz_df.empty:
+            # Equivale a to_csv(sep=';', decimal=','), que é ~1,5× mais lento: a matriz só tem
+            # números (cabeçalho e índice incluídos), então o único '.' é o separador decimal.
+            texto = matriz_df.to_csv(sep=';').replace('.', ',')
+            with open(filepath, 'w', encoding='utf-8', newline='') as f:
+                f.write(texto)
             print(f"Matrix data successfully saved to {filepath}")
         else:
             print("No data to save as matrix.")

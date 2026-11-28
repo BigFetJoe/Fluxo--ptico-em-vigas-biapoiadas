@@ -51,7 +51,7 @@ Antes de otimizar, é preciso garantir que a otimização **não muda os resulta
 - ⬜ **Pendente do usuário:** vão `L`, posição do segmento filmado (`x0`) e altura da viga
   (escala mm/px) de cada ensaio, para calcular o MAC (DM-007).
 
-## Fase 2 — Velocidade 🔜
+## Fase 2 — Velocidade ✅
 
 Linha de base (2026-11-25, `benchmark.py -n 3`, caso de referência, 1863 frames):
 **15,0 s no total**.
@@ -74,25 +74,43 @@ frames descartados), CSV da matriz 8 %, JPGs 7 %, `to_dataframe()` 6 %.
 Causas principais: o CSV longo tem ~600 mil linhas (1863 × 336) e repete a lista de frames
 inválidos como texto em cada linha; o detector percorre colunas e pixels em Python.
 
-Otimizações, na ordem de ganho esperado:
+Otimizações feitas (2026-11-28), todas com resultado **idêntico** (regressão rtol 1e-6 e
+testes de equivalência contra a implementação original em `tests/implementacao_referencia.py`):
 
-- ⬜ **Exportação:** tirar `frames_invalidos` do CSV longo (vai para um resumo por coluna);
-  tornar o CSV longo opcional; gravar a matriz em formato binário (`.npz`/Parquet) além do CSV.
-- ⬜ **Detector vetorizado:** calcular a máscara de máximos locais acima do limiar na imagem
-  inteira com NumPy e pegar a primeira ocorrência por coluna com `argmax`; interpolação
-  parabólica vetorizada. Calcular o Sobel só nas colunas usadas (`step`), ou só numa faixa
-  em torno da borda do frame anterior.
-- ⬜ **Leitura:** `cap.grab()` para frames descartados (não decodifica); `CAP_PROP_POS_FRAMES`
-  para pular o corte inicial; recortar a ROI antes do `cvtColor`.
-- ⬜ **Visualizações opcionais ou amostradas** (ex.: 1 JPG a cada 100 frames).
-- ⬜ **Série temporal em matriz densa:** como as colunas são fixas (`step`), acumular direto
-  num array `T × X` com NaN nas falhas; interpolar com NumPy/SciPy de uma vez; calcular
-  `to_dataframe()` e a SVD uma única vez.
-- ⬜ **Paralelismo:** processar vídeos em processos separados (`multiprocessing`); depois,
-  frames em lotes. Essencial para a varredura de parâmetros da Fase 4.
+- ✅ **Detector vetorizado** (`EdgeDetector.detect_arrays`): máscara de máximos locais e
+  primeira ocorrência por coluna com `argmax`, parábola vetorizada; Sobel em `int16` (valores
+  inteiros ≤ 1020, idênticos aos de `float64`). 5,28 → 0,92 s.
+- ✅ **Série temporal em matriz densa** com cache (`to_dataframe()` montado uma vez);
+  `frames_invalidos` saiu do CSV longo para `resumo_colunas.csv`.
+- ✅ **CSV longo opcional** (`salvar_csv_longo`, desligado por padrão; 4,4 s). Matriz gravada
+  com `to_csv(sep=';')` + troca do ponto (mesmo arquivo, 1,5× mais rápido).
+- ✅ **Leitura:** `cap.grab()` nos frames descartados (corte inicial e subamostragem); brilho
+  médio com `cv2.mean`. Teste de fumaça (taxa 5): 53 → 16 s.
+- ✅ **Visualizações amostradas:** 1 JPG a cada 100 frames processados
+  (`intervalo_visualizacao`), nomeados pelo frame (`proc_f000123.jpg`).
+- ✅ **SVD uma vez só** (cache das últimas 3 decomposições) e gráficos HTML compartilhando um
+  único `plotly.min.js` na pasta (antes, 4,8 MB embutidos em cada HTML).
 
-Meta: < 3 s no caso de referência (5× mais rápido), com `regressao.py` passando a
-cada otimização e o ganho registrado com `benchmark.py --registrar`.
+| Etapa | Antes | Depois |
+|---|---:|---:|
+| Detecção de borda | 5,28 s | 0,92 s |
+| CSV longo | 4,41 s | 0 (opcional) |
+| CSV da matriz | 1,58 s | 0,69 s |
+| JPGs | 1,28 s | 0,04 s |
+| Leitura | 0,53 s | 0,41 s |
+| FFT + forma modal | 0,96 s | 0,41 s |
+| **Total** | **15,15 s** | **2,81 s** (5,4×) |
+
+Pendente:
+
+- ⬜ **Paralelismo:** processar vídeos em processos separados (`multiprocessing`). Fica para
+  junto da CLI (Fase 3) e do motor de varredura (Fase 4), onde é essencial; na GUI os vídeos
+  continuam em sequência.
+- ⬜ Detecção restrita a uma faixa em torno da borda do frame anterior (ganho estimado
+  pequeno agora: ~0,5 ms/frame no total; muda resultados se a faixa cortar a borda — exige
+  cuidado).
+
+Meta (< 3 s no caso de referência) **atingida**.
 
 ## Fase 3 — Parâmetros na interface ⬜
 
@@ -181,6 +199,9 @@ está em [docs/rigor_metodologico.md](docs/rigor_metodologico.md) (§ entre par�
 - ⬜ **Resolução física × digital**: 3 distâncias de câmera contra `cv2.resize` (§4) · *Fase 4*
 - ⬜ **Parâmetros em unidades físicas ou normalizadas** ao reduzir a resolução (passo em mm,
   limiares relativos ao contraste), para não confundir efeitos (§8) · *Fase 3*
+- ⬜ **Correlação espacial entre colunas** (§8): o blur 5×5 e o Sobel misturam colunas vizinhas,
+  então pontos a cada 2 px não são independentes; considerar na estatística (graus de
+  liberdade, MAC) e no `step` mínimo · *Fase 4*
 - ⬜ **Custo computacional como resposta**: fronteira de Pareto erro × tempo (§8) · *Fase 4*
 
 ### Incertezas e fontes de erro

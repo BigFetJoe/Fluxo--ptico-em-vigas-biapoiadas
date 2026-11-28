@@ -165,20 +165,19 @@ def extrair_borda_superior(img_edges,
 
 import data_extraction as de
 
-def processar_frame(img, morsaDict=None):
+# Parâmetros do detector (expostos na interface na Fase 3)
+DETECTOR_PADRAO = {'step': 2, 'grad_threshold': 30.0}
+
+
+def processar_frame(img, morsaDict=None, detector=None):
     """
     Processa um único frame: Recorte -> Deteção de borda com precisão sub-pixel.
     Retorna: pontos_borda, imagem_visualizacao
-    """ 
-    
+    """
     if morsaDict:
         img = recortar_roi(img, morsaDict)
-
-    # Extração de dados via sub-pixel EdgeDetector
-    detector = de.EdgeDetector(step=2, grad_threshold=30.0)
-    pontos, img_vis = detector.detect(img)
-    
-    return pontos, img_vis
+    detector = detector or de.EdgeDetector(**DETECTOR_PADRAO)
+    return detector.detect(img)
 
 def calcular_escala(video_path, escala_dict, pasta_saida=None):
     """
@@ -259,7 +258,8 @@ def _status_padrao(msg):
 
 
 def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict=None, escala_dict=None,
-                  segundos_iniciais=0.0, status_cb=None, geometria=None, freq_rede_hz=60.0):
+                  segundos_iniciais=0.0, status_cb=None, geometria=None, freq_rede_hz=60.0,
+                  intervalo_visualizacao=100, salvar_csv_longo=False):
     """
     Lê o vídeo frame a frame, processa em memória, acumula a série temporal, exporta CSVs
     e gera os gráficos.
@@ -277,6 +277,13 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
     geometria: opcional, {'L_mm', 'x0_mm', 'modo'} — geometria real da viga para comparar a
     forma medida com o modo teórico sem parâmetros livres (MAC; exige escala_dict).
     Ver structural_modal_analysis.avaliar_forma_com_geometria.
+
+    intervalo_visualizacao: grava proc_fNNNNNN.jpg (borda detectada) a cada N frames
+    processados; 0 = nenhum. Antes gravava todos (milhares de JPGs, ~9 % do tempo).
+
+    salvar_csv_longo: grava dados_vibracao.csv (uma linha por instante × coluna; ~600 mil
+    linhas e ~3,7 s no caso de referência). Desligado por padrão desde 2026-11-28. A matriz
+    (matriz_deslocamentos.csv) e o resumo por coluna (resumo_colunas.csv) são sempre gravados.
 
     freq_rede_hz: frequência da rede elétrica (60 Hz no Brasil), para o diagnóstico de
     cintilação da iluminação (2 × rede).
@@ -334,38 +341,37 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
     saved_count = 0
     t_leitura = t_deteccao = t_acumulo = t_jpg = 0.0
     brilho_medio = []  # brilho médio do quadro inteiro, para o diagnóstico de cintilação
+    detector = de.EdgeDetector(**DETECTOR_PADRAO)
 
     while True:
+        # Frames do corte inicial ou fora da subamostragem: grab() avança sem decodificar
+        processar = frame_idx >= frame_inicial and frame_idx % taxa_extracao == 0
         t0 = time.perf_counter()
-        ret, frame = cap.read()
+        if processar:
+            ret, frame = cap.read()
+        else:
+            ret = cap.grab()
         t_leitura += time.perf_counter() - t0
         if not ret:
             break
 
-        # Descarta os frames dentro do corte inicial (mantém frame_idx absoluto)
-        if frame_idx < frame_inicial:
-            frame_idx += 1
-            continue
-
-        # Processar apenas a cada 'taxa_extracao' frames
-        if frame_idx % taxa_extracao == 0:
+        if processar:
             t0 = time.perf_counter()
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-            brilho_medio.append(float(gray.mean()))
-            pontos, img_vis = processar_frame(gray, ROI_dict)
+            brilho_medio.append(cv2.mean(gray)[0])  # = gray.mean() (soma inteira exata), mais rápido
+            img_roi = recortar_roi(gray, ROI_dict) if ROI_dict else gray
+            xs, ys = detector.detect_arrays(img_roi)
             t1 = time.perf_counter()
             t_deteccao += t1 - t0
 
-            # pontos é uma lista [(x, y), ...]
-            lista_pontos = [(float(p[0]), float(p[1])) for p in pontos]
-            extractor.add_frame(frame_idx, lista_pontos)
+            extractor.add_frame(frame_idx, (xs, ys))
             t2 = time.perf_counter()
             t_acumulo += t2 - t1
 
-            # Imagem de visualização (feedback visual)
-            nome_arquivo = f"proc_{saved_count:05d}.jpg"
-            caminho_img = os.path.join(pasta_saida, nome_arquivo)
-            smart_imwrite(caminho_img, img_vis)
+            # Imagem de visualização (amostrada)
+            if intervalo_visualizacao and saved_count % intervalo_visualizacao == 0:
+                caminho_img = os.path.join(pasta_saida, f"proc_f{frame_idx:06d}.jpg")
+                smart_imwrite(caminho_img, detector.visualizar(img_roi, xs, ys))
             t_jpg += time.perf_counter() - t2
 
             saved_count += 1
@@ -378,18 +384,20 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
 
     # 2. Exportar Dados
     t0 = time.perf_counter()
+    df = extractor.to_dataframe()  # monta a série uma vez (fica em cache)
+    tempos['serie_dataframe'] = time.perf_counter() - t0
+
+    t0 = time.perf_counter()
     csv_path = os.path.join(pasta_saida, "dados_vibracao.csv")
-    extractor.save_csv(csv_path)
+    if salvar_csv_longo:
+        extractor.save_csv(csv_path)
+    extractor.save_resumo_csv(os.path.join(pasta_saida, "resumo_colunas.csv"))
     tempos['csv_longo'] = time.perf_counter() - t0
 
     t0 = time.perf_counter()
     csv_matrix_path = os.path.join(pasta_saida, "matriz_deslocamentos.csv")
     extractor.save_matrix_csv(csv_matrix_path)
     tempos['csv_matriz'] = time.perf_counter() - t0
-
-    t0 = time.perf_counter()
-    df = extractor.to_dataframe()
-    tempos['serie_dataframe'] = time.perf_counter() - t0
 
     resultado = {
         'video': caminho_video,

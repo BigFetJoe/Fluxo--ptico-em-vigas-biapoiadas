@@ -37,9 +37,16 @@ vídeo ──► recorte da ROI ──► borda superior sub-pixel ──► mat
 3. **Análise modal** — a SVD da matriz `Y` separa o movimento estrutural dominante do ruído.
    O 1º vetor singular temporal alimenta a FFT; o 1º vetor espacial é a forma modal, comparada
    ao 1º modo teórico de uma viga biapoiada.
-4. **Saída** — por vídeo, em `frames_saida/<nome_do_vídeo>/`: CSVs (`dados_vibracao.csv`,
-   `matriz_deslocamentos.csv`), gráficos HTML interativos (integridade dos dados, espectro FFT,
-   forma modal), planilha XLSX da forma modal e imagens de verificação.
+4. **Saída** — por vídeo, em `frames_saida/<nome_do_vídeo>/`:
+   - `matriz_deslocamentos.csv` — matriz tempo × posição (deslocamento em mm, ou px sem escala);
+   - `resumo_colunas.csv` — confiabilidade e frames com falha de detecção de cada coluna;
+   - `dados_vibracao.csv` — formato longo, **opcional** (`salvar_csv_longo=True`; grande e lento);
+   - gráficos HTML interativos (integridade, espectro FFT, forma modal) + `plotly.min.js`
+     (os HTML precisam dele na mesma pasta; funcionam sem internet);
+   - `forma_modal_deslocamento_max.xlsx`;
+   - imagens de verificação: `frame_maior_deflexao.jpg` e `proc_fNNNNNN.jpg` a cada 100 frames.
+
+   Caso de referência (1863 frames): **~2,8 s** de processamento.
 
 Detalhes de arquitetura em [docs/arquitetura.md](docs/arquitetura.md).
 

@@ -7,6 +7,7 @@ import pytest
 
 # Os módulos do app se importam pelo nome; torna app_final/ importável nos testes.
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+sys.path.insert(0, os.path.abspath(os.path.dirname(__file__)))  # implementacao_referencia
 
 
 def imagem_borda_sintetica(y_borda, altura=60, largura=40, claro=200.0, escuro=50.0, ruido=0.0, semente=0):

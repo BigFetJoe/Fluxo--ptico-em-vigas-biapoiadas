@@ -54,11 +54,31 @@ def remover_tendencia(Y: np.ndarray, linear: bool = True) -> np.ndarray:
     return detrend(Y, axis=0, type='linear' if linear else 'constant')
 
 
+from collections import OrderedDict
+
+_cache_svd = OrderedDict()  # últimas SVDs (chave -> resultado), no máximo _CACHE_SVD_MAX
+_CACHE_SVD_MAX = 3
+
+
 def decompor_svd(Y: np.ndarray):
-    """SVD econômica de Y (tempo × espaço). Devolve (U, S, Vt, evr_pct do 1º componente)."""
+    """
+    SVD econômica de Y (tempo × espaço). Devolve (U, S, Vt, evr_pct do 1º componente).
+
+    Guarda os últimos resultados: frequência, forma modal e o valor do método antigo
+    decompõem as mesmas matrizes, e a SVD é a etapa mais cara da análise. A chave é o
+    conteúdo exato de Y (hash dos bytes).
+    """
+    Y = np.ascontiguousarray(Y, dtype=np.float64)
+    chave = (Y.shape, hash(Y.tobytes()))
+    if chave in _cache_svd:
+        _cache_svd.move_to_end(chave)
+        return _cache_svd[chave]
     U, S, Vt = svd(Y, full_matrices=False)
     energia_total = np.sum(S ** 2)
     evr = float(S[0] ** 2 / energia_total * 100) if energia_total > 0 else 0.0
+    _cache_svd[chave] = (U, S, Vt, evr)
+    while len(_cache_svd) > _CACHE_SVD_MAX:
+        _cache_svd.popitem(last=False)
     return U, S, Vt, evr
 
 

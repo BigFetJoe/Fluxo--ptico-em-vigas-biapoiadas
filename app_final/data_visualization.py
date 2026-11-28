@@ -39,7 +39,7 @@ def plot_data_integrity(df: pd.DataFrame, pasta_saida: str):
     fig.update_layout(yaxis_range=[0, 105])
     
     caminho_html = os.path.join(pasta_saida, "integridade_dados.html")
-    fig.write_html(caminho_html)
+    fig.write_html(caminho_html, include_plotlyjs='directory')
     print(f"Gráfico salvo em: {caminho_html}")
 
 
@@ -93,7 +93,7 @@ def plot_natural_frequency(df: pd.DataFrame, fps: float, pasta_saida: str, video
     )
 
     caminho_html = os.path.join(pasta_saida, "frequencia_natural_FFT.html")
-    fig.write_html(caminho_html)
+    fig.write_html(caminho_html, include_plotlyjs='directory')
     print(f"Gráfico salvo em: {caminho_html}")
     return float(freq_fundamental_hz)
 
@@ -215,7 +215,7 @@ def plot_modal_shape(df: pd.DataFrame, pasta_saida: str, video_name: str = "",
         print(f"Dados da forma modal salvos em CSV: {caminho_csv}")
 
     caminho_html = os.path.join(pasta_saida, "forma_modal.html")
-    fig.write_html(caminho_html)
+    fig.write_html(caminho_html, include_plotlyjs='directory')
     print(f"Gráfico salvo em: {caminho_html}")
     return resultado
 

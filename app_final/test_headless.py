@@ -43,7 +43,7 @@ def run_test(video_path=VIDEO_PADRAO):
             print("FALHA: erros reportados pelo pipeline:", *resultado['erros'], sep="\n  ")
             return False
 
-        esperados = ["dados_vibracao.csv", "matriz_deslocamentos.csv",
+        esperados = ["resumo_colunas.csv", "matriz_deslocamentos.csv", "plotly.min.js",
                      "integridade_dados.html", "frequencia_natural_FFT.html",
                      "forma_modal.html"]
         files = os.listdir(output_path)
