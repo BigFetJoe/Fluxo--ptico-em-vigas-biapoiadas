@@ -209,3 +209,37 @@ Consequências para o artigo:
 - **SVD.** Com trechos de amplitudes muito diferentes, a SVD do registro inteiro é dominada
   pelo trecho forte. Isso é bom para a forma modal, mas é preciso conferir se a forma no
   decaimento livre (vibração no modo natural) coincide com a do trecho forçado.
+
+## 10. Exposição automática e integração temporal (ensaio de 06/07)
+
+*Achado de 2026-11-28, pelos metadados por quadro da Sony.* A exposição estava em automático:
+ao mudar a iluminação, a câmera mudou abertura (f/2.8 a f/8), ganho (0 a 21 dB, variando
+dentro de alguns clipes) e, no zoom com luz alta, o obturador (1/205 a 1/356 s, variando).
+
+- **Confusão de fatores.** O efeito "da luz" medido inclui ruído (ganho), profundidade de
+  campo (abertura) e borrão (obturador). Dois enquadramentos honestos para o artigo:
+  (a) "iluminação com exposição automática", o cenário prático de quem usa uma câmera comum;
+  (b) modelar o erro em função das grandezas por quadro (ganho, T_exp, abertura), que os
+  metadados fornecem. Para o próximo ensaio: exposição **manual** fixa, variando luz e
+  exposição separadamente.
+- **Integração temporal.** Durante a exposição T_exp o sensor faz a média da imagem; a borda
+  medida é a média da posição nesse intervalo. É um filtro de média móvel: atenua a amplitude
+  por |sinc(f·T_exp)| = |sin(πfT)/(πfT)| e atrasa a fase em T_exp/2. A 20 Hz: 1/120 s → × 0,955;
+  1/330 s → × 0,994. Corrigível quando T_exp é conhecido.
+- **Não estacionariedade da imagem.** Ganho e obturador variando no clipe mudam o ruído e o
+  borrão ao longo do registro; registrar e, se preciso, segmentar.
+
+## 11. Sincronização vídeo × acelerômetro
+
+O vídeo e o acelerômetro começaram a gravar em instantes diferentes. **Frequência** não precisa
+de sincronização (compara-se pico com pico). **Amplitude, fase e forma ao longo do tempo**
+precisam:
+1. Alinhamento grosso pela envoltória: o instante em que o shaker liga (ou desliga) aparece
+   como um degrau nos dois sinais; a correlação cruzada das envoltórias dá o atraso.
+2. Alinhamento fino pela correlação cruzada dos sinais no trecho forçado, com grandezas
+   equivalentes: aceleração do sensor × segunda derivada do deslocamento do vídeo (filtrada)
+   no ponto do vão onde está o acelerômetro.
+3. Taxas diferentes: reamostrar o acelerômetro para a taxa do vídeo (com filtro anti-aliasing)
+   antes de correlacionar.
+4. Próximos ensaios: um evento comum registrado pelos dois (batida na bancada vista pela
+   câmera, ou um LED que acende junto com um pulso num canal do sistema de aquisição).

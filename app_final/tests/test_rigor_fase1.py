@@ -151,3 +151,14 @@ def test_sem_cintilacao_nao_acusa():
     fs = 440.0
     brilho = 150 + np.random.default_rng(1).normal(0, 0.3, 2000)
     assert not sma.diagnosticar_cintilacao(brilho, fs, 60.0)['suspeita']
+
+
+def test_cintilacao_nao_testavel_quando_alias_perto_de_zero():
+    """Sony a 119,88 fps: 120 Hz aparecem em 0,12 Hz, indistinguível de deriva — não testável."""
+    fs = 119.88
+    t = np.arange(2400) / fs
+    brilho = 150 + 0.5 * t  # deriva lenta (ex.: ganho automático)
+    d = sma.diagnosticar_cintilacao(brilho, fs, 60.0)
+    assert d['freq_aparente_hz'] == pytest.approx(0.12, abs=0.001)
+    assert d['testavel'] is False
+    assert d['suspeita'] is False

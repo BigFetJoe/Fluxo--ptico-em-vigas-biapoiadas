@@ -393,15 +393,25 @@ def diagnosticar_cintilacao(brilho_medio: np.ndarray, fs_hz: float, freq_rede_hz
     da vibração — exatamente na frequência aparente reportada aqui.
 
     Retorna {'freq_esperada_hz', 'freq_aparente_hz', 'amplitude_niveis_cinza',
-    'amplitude_pct', 'snr_db', 'suspeita'}. 'suspeita' = SNR > 10 dB.
+    'amplitude_pct', 'snr_db', 'suspeita', 'testavel'}. 'suspeita' = SNR > 10 dB.
+    'testavel' = False quando o alias cai abaixo de max(1 Hz, 5·Δf): aí a cintilação não se
+    distingue de deriva lenta de brilho (caso da Sony a 119,88 fps: alias em 0,12 Hz).
     """
     b = np.asarray(brilho_medio, dtype=float)
     f_esperada = 2.0 * freq_rede_hz
     f_aparente = frequencia_aparente(f_esperada, fs_hz)
     vazio = {'freq_esperada_hz': f_esperada, 'freq_aparente_hz': f_aparente,
-             'amplitude_niveis_cinza': None, 'amplitude_pct': None, 'snr_db': None, 'suspeita': False}
+             'amplitude_niveis_cinza': None, 'amplitude_pct': None, 'snr_db': None, 'suspeita': False,
+             'testavel': True}
     N = len(b)
     if N < 16 or fs_hz <= 0:
+        vazio['testavel'] = False
+        return vazio
+    # Se o alias cai muito perto de 0 Hz (fps ≈ múltiplo de 2×rede, ex.: 119,88 fps e 120 Hz),
+    # a cintilação vira uma variação lenta de brilho indistinguível de deriva (ganho automático,
+    # nuvens): o teste não se aplica.
+    if f_aparente < max(1.0, 5.0 * fs_hz / N):
+        vazio['testavel'] = False
         return vazio
     w = hann(N, sym=False)
     mag = np.abs(np.fft.rfft(detrend(b) * w))
@@ -432,4 +442,5 @@ def diagnosticar_cintilacao(brilho_medio: np.ndarray, fs_hz: float, freq_rede_hz
         'amplitude_pct': float(100.0 * amplitude / media) if media > 0 else None,
         'snr_db': float(snr_db),
         'suspeita': bool(snr_db > 10.0),
+        'testavel': True,
     }

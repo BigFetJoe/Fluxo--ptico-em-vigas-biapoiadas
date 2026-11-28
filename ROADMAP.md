@@ -123,8 +123,14 @@ Correções pré-MVP trazidas pelos vídeos novos (2026-11-28, ensaio Sony de 06
   (`-vf crop`) e em escala de cinza, e paralelizar por vídeo.
 - ⬜ **Aviso de aliasing** na interface: dado o fps e a faixa de frequências esperada, indicar
   onde os modos acima do Nyquist vão aparecer dobrados.
-- ⬜ **Inventário automático** de uma pasta de vídeos (já existe `inventario_videos.py`) como
-  primeira etapa da análise em lote.
+- ⬜ **Inventário automático** de uma pasta de vídeos (já existe `inventario_videos.py`, agora
+  com leitura dos metadados por quadro via ExifTool) como primeira etapa da análise em lote.
+- ⬜ **Exposição por quadro como dado de entrada:** usar o tempo de exposição de cada quadro
+  (metadados Sony) para corrigir a atenuação por integração temporal (amplitude × sinc(f·T_exp),
+  −4,5 % a 20 Hz com 1/120 s) e para registrar ganho/obturador por quadro no resultado.
+- ⬜ **FPS efetivo do dia 2:** evidência (cintilação a 0,2754 ciclo/frame) de que a Basler gravou
+  a ~435,7 fps e não 440 — erro de ~1 % nas frequências do dia 2. Confirmar com o parceiro
+  (formulário) antes de regravar a referência.
 
 - ⬜ **Expor os parâmetros do detector**, hoje fixos no código: limiar de gradiente, kernel e
   sigma do blur, `ksize` do Sobel, passo entre colunas (`step`), janela e ordem do
@@ -189,7 +195,10 @@ está em [docs/rigor_metodologico.md](docs/rigor_metodologico.md) (§ entre par�
 - ⬜ Deixar explícito que, com shaker, o pico é a **frequência de excitação**; para a natural,
   usar decaimento livre ou varredura (§3) · *texto* — **os vídeos já têm decaimento livre**,
   ver o item abaixo
-- ⬜ **Segmentar o registro e analisar o decaimento livre** (§9) · *próxima, Fase 1/2*: os
+- ⬜ **Segmentar o registro e analisar o decaimento livre** (§9) · *próxima, Fase 3*. Também
+  reduz o tempo: só os trechos úteis passam pela detecção; para achar os trechos sem decodificar
+  o 4K inteiro, usar a **trilha de áudio** da Sony (o shaker é audível; ligar/desligar marca as
+  fases) ou uma passada rápida em baixa resolução. Os
   ensaios têm repouso → vibração forçada → **decaimento livre** → repouso (no caso de
   referência: 0–1,4 s, 1,4–2,8 s, 2,8–3,5 s, 3,5–4,2 s). Detectar os trechos pela
   envoltória; no forçado, frequência de excitação e amplitude; no **livre, frequência
@@ -207,8 +216,13 @@ está em [docs/rigor_metodologico.md](docs/rigor_metodologico.md) (§ entre par�
 ### Desenho do experimento
 - ⬜ **Protocolo definido antes de rodar**: parâmetros, faixas, métricas e critério de "ótimo" (§4) · *Fase 4*
 - ⬜ **Fatorial** (resolução × limiar baixo × limiar alto) + **Sobol/Morris** com LHS (§4) · *Fase 4*
-- ⬜ **Iluminação como fator** (§4): o ensaio de 06/07 já varia sem/média/alta luz em cada
-  excitação e enquadramento — fator pronto para a análise de sensibilidade · *Fase 4*
+- ⬜ **Iluminação como fator principal** (§4, §10): o ensaio de 06/07 varia sem/média/alta luz em
+  cada excitação e enquadramento. **Prioridade do usuário: é o argumento de pesquisa mais
+  forte.** Cuidado: com exposição automática, a luz mudou junto abertura, ganho e obturador —
+  analisar com essas grandezas por quadro como covariáveis · *Fase 4*
+- ⬜ **Comparação entre câmeras** (possibilidade registrada pelo usuário): Basler industrial
+  (obturador global, 640×480, ~436 fps) × Sony de vídeo (obturador de cortina, 4K, 119,88 fps,
+  exposição automática), na mesma viga · *Fase 4 / artigo*
 - ⬜ **Repetições**: média ± desvio e IC entre as 2 tomadas × 6 posições; ANOVA com tamanho de efeito (§4, §8) · *Fase 4*
 - ⬜ **Resolução física × digital**: 3 distâncias de câmera contra `cv2.resize` (§4) · *Fase 4*
 - ⬜ **Parâmetros em unidades físicas ou normalizadas** ao reduzir a resolução (passo em mm,
@@ -235,6 +249,14 @@ está em [docs/rigor_metodologico.md](docs/rigor_metodologico.md) (§ entre par�
   repouso do início e do fim de cada vídeo servem. Primeira leitura no caso de referência:
   envoltória ~0,08 px na viga parada
 
+### Validação com o acelerômetro (§11)
+- ⬜ Obter os dados do acelerômetro (formato a descobrir) e sincronizar com o vídeo, que
+  começaram a gravar em instantes diferentes. Para **frequência** não é preciso sincronizar
+  (compara-se espectro com espectro). Para **amplitude e fase**: alinhar por correlação cruzada
+  da envoltória (os instantes em que o shaker liga e desliga aparecem nos dois sinais) e refinar
+  pela correlação dos próprios sinais. Nos próximos ensaios: um evento comum registrado pelos
+  dois (batida na bancada, LED ligado a um canal do sistema de aquisição) · *Fase 4*
+
 ### Reprodutibilidade
 - ⬜ `metadados.json` por execução (parâmetros, fps, escala, commit, versões, tempo) (§6) · *Fase 3*
 - ⬜ Versões fixadas, tag do commit do artigo, script único das figuras, dados com DOI (§6) · *Fase 5*
@@ -247,6 +269,17 @@ está em [docs/rigor_metodologico.md](docs/rigor_metodologico.md) (§ entre par�
 - ⬜ Fechar os itens pendentes de **Rigor metodológico** acima.
 
 ## Ideias futuras
+
+- **Monitoramento contínuo (SHM de verdade).** Câmera fixa filmando a estrutura de tempos em
+  tempos (ex.: 30 s a cada 10 min, por dias), sob excitação ambiente ou com um impulso
+  padronizado, e o app rodando em lote: série temporal de frequência natural, amortecimento e
+  forma modal, junto com temperatura e umidade. Resultados possíveis: (1) a variação "normal"
+  da frequência com a temperatura (linha de base); (2) detecção de dano como desvio dessa
+  linha de base (afrouxar um parafuso do apoio, adicionar massa, fazer um corte); (3) a deriva
+  do próprio método (câmera, luz, foco) ao longo do tempo, como medida de robustez. Exige
+  processamento em lote, separação das fases, compensação do movimento da câmera e da
+  variação de luz ao longo do dia, e um modelo frequência × temperatura para separar efeito
+  ambiental de dano.
 
 - Modos superiores (`find_peaks` no espectro, componentes 2..k da SVD).
 - Estimativa de amortecimento (meia potência ou decaimento livre).

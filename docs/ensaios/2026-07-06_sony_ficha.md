@@ -15,10 +15,36 @@ Fontes: metadados XML da câmera (`C####M01.XML`) e cartões escritos à mão no
 | Câmera | Sony PXW-Z200, série 5000072 |
 | Clipes da viga (C1293–C1330) | 3840 × 2160, **119,88 fps** (captura = formato), AVC H.264 High @L6, 8 bits, rec709 |
 | Clipes C1274–C1292 | 1920 × 1080, 59,94 fps, AVC100 4:2:2 10 bits; **vasos de planta, não a viga** (outro experimento?) |
-| Relógio da câmera | UTC−5 (Brasília é UTC−3): horários possivelmente deslocados |
+| Relógio da câmera | marcado como UTC−5, mas os horários coincidem com a data de modificação dos arquivos em horário de Brasília: **a hora está certa, só o rótulo de fuso está errado** |
 | FPS do contêiner | igual ao fps real (diferente da Basler do dia 2) |
-| Obturador, ISO/ganho, íris, zoom, foco, estabilização | **não constam no XML** — formulário. A trilha de metadados por frame do MP4 (Sony "rtmd") pode conter parte disso; ler exige `exiftool` |
+| Obturador, ISO/ganho, íris | lidos **por frame** da trilha "rtmd" do MP4 com ExifTool 13.64 (`inventario_videos.py --exiftool`); ver tabela abaixo |
+| Zoom, foco, estabilização | **não constam** nos metadados — formulário |
 | Leitura com OpenCV | 22,7 ms/frame (4K) — ~4 min por clipe de 90 s só para decodificar |
+
+## Exposição (metadados por frame, ExifTool)
+
+**A exposição estava em automático.** O fator "iluminação" do ensaio arrastou junto abertura,
+ganho e, no zoom com luz alta, o obturador:
+
+| Plano | Luz | Abertura | ISO / ganho | Obturador |
+|---|---|---|---|---|
+| Aberto | sem | f/2.8 | 1250 / +14 dB | 1/120 fixo |
+| Aberto | meia/média | f/4.4–4.8 | 250 / 0 dB | 1/120 fixo |
+| Aberto | alta/completa | f/6.8–7.3 | 250 / 0 dB | 1/120 fixo |
+| Zoom | sem | f/4.4 | 2000–3200 / **17–21 dB, variando dentro do clipe** | 1/120 |
+| Zoom | média | f/6.8 | 250 / 0 dB | **1/120–1/143, variando** |
+| Zoom | alta | f/8.0 | 250 / 0 dB | **1/205–1/356, variando** |
+
+Implicações:
+- **Fator iluminação confundido** com ruído (ganho), profundidade de campo (abertura) e borrão
+  (obturador). Como os valores de cada quadro são conhecidos, podem entrar na análise como
+  covariáveis (ex.: modelar o erro em função de ganho e tempo de exposição, não só do "nível
+  de luz").
+- **Obturador 1/120 s a 119,88 fps (ângulo de 360°):** a exposição ocupa o quadro inteiro. A
+  posição medida é a média ao longo da exposição: filtro de média móvel no tempo, com ganho
+  |sinc(f·T_exp)| e atraso T_exp/2. A 20 Hz e 1/120 s: amplitude × 0,955 (−4,5 %); a 1/330 s:
+  × 0,994. Corrigível no processamento, se o T_exp de cada quadro for usado.
+- **Ganho/obturador variando dentro do clipe** tornam o ruído e o borrão não estacionários.
 
 ## Cena
 
@@ -47,6 +73,20 @@ Planejamento fatorial aparente: **excitação** (seno 20 Hz no 1º modo · ruíd
 | C1322 / C1323 / C1324 | zoom | ~20 s | 1º modo – seno 20 Hz · sem luz / média / alta |
 | C1325 / C1326 / C1327 | zoom | ~70 s | Pos 17 · 1º modo – seno 20 Hz · luz 0 / média / alta |
 | C1328 / C1329 / C1330 | zoom | ~77 s | Pos 17 · ruído branco · sem luz / média / alta |
+
+## Verificação de frequência (2026-11-28)
+
+C1322 (zoom, seno 20 Hz, sem luz), ROI y 45–65 %, 5 s iniciais descartados (cartão),
+fps 119,88 do contêiner: **f = 20,000 Hz** (Δf = 0,064 Hz), EVR 69 %, R² livre 0,94,
+amplitude ~13 px. 74 s de processamento, dos quais 37 s decodificando o 4K.
+
+**Comparação com o dia 2 (mesma viga, segundo o usuário):** o caso de referência do dia 2 deu
+44,77 Hz supondo 440 fps. Um pico de cintilação no brilho do fundo de `posição 1 (1)` em
+0,2754 ciclo/frame só se explica como 120 Hz amostrados a **≈ 435,7 fps** (a 200 fps seriam
+55 Hz, sem relação com a rede). Logo: (a) o dia 2 foi de fato em alta velocidade, mas
+provavelmente a ~435,7 fps e não 440 (erro sistemático de ~1 % nas frequências); (b) a viga
+vibrava a ~44 Hz no dia 2 contra 20 Hz aqui — a excitação foi diferente. **A confirmar com o
+parceiro:** frequência do shaker no dia 2 e fps efetivo da Basler.
 
 ## Implicações para o processamento (a confirmar com o formulário)
 
