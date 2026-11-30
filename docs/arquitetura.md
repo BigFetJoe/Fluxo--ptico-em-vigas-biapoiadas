@@ -36,7 +36,7 @@ vermelho sobre o 1º frame):
   `np.fromfile` / `cv2.imencode`). Use sempre estes em vez de `cv2.imread`/`imwrite`.
 
 ### `data_extraction.py`
-- `EdgeDetector` — por coluna (passo `step`): Gaussian blur 5×5 → Sobel-Y (ksize 3) → |grad| >
+- `EdgeDetector` — por coluna (passo `step`): Gaussian blur 5×5 → Sobel-Y (ksize 3), em float32 (DM-010) → |grad| >
   `grad_threshold` → primeiro máximo local → interpolação parabólica de 3 pontos para o
   deslocamento sub-pixel.
 - `VibrationTimeSeries` — acumula pontos por coordenada X (`PointData`), registrando leituras

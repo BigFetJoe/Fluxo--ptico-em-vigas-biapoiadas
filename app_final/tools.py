@@ -203,9 +203,7 @@ def calcular_escala(video_path, escala_dict, pasta_saida=None):
     img_vis = cv2.cvtColor(img_calib, cv2.COLOR_GRAY2BGR)
     
     # Aplicar gradiente vertical para achar as bordas
-    blur = cv2.GaussianBlur(img_calib, (5, 5), 0)
-    grad_y = cv2.Sobel(blur, cv2.CV_64F, 0, 1, ksize=3)
-    grad_abs = np.abs(grad_y)
+    grad_abs = np.abs(de.sobel_y_float(img_calib)).astype(np.float64)  # mesmo gradiente do detector (DM-010)
     
     h_img, w_img = img_calib.shape
     alturas_px = []

@@ -8,7 +8,7 @@ método de extração da vibração transversal de vigas a partir de vídeo de a
 localiza a borda superior da viga com precisão sub-pixel em cada coluna da imagem, organiza os
 deslocamentos numa matriz espaço-tempo e obtém a frequência fundamental e a forma modal pela
 decomposição em valores singulares dessa matriz. O método foi verificado com sinais e imagens
-sintéticos (viés do detector inferior a 0,015 px numa borda ideal; erro de frequência inferior
+sintéticos (viés do detector inferior a 0,003 px numa borda ideal e a 0,08 px numa borda borrada; erro de frequência inferior
 a 0,016 da resolução espectral) e aplicado a uma viga excitada por shaker, filmada por uma
 câmera industrial e por uma câmera de vídeo 4K em três níveis de iluminação.
 [PENDENTE: resultados da análise de sensibilidade — efeito da resolução, dos limiares do

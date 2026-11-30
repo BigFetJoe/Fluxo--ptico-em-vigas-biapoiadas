@@ -102,7 +102,9 @@ trecho do vão, é preciso mapear o x da imagem para a posição física no vão
   sintético; considerar ajuste gaussiano ou de centroide como alternativa.
   *Primeira medida (2026-11-25, `tests/test_detector.py`):* numa borda ideal, sem ruído nem
   borrão, o erro do detector Sobel + parábola fica em **≤ 0,015 px**, oscilando com a
-  posição dentro do pixel. É o limite inferior teórico do método; o erro real virá de
+  posição dentro do pixel. *Atualização (2026-11-30, DM-010):* com a suavização em ponto
+  flutuante, ≤ 0,003 px na borda ideal e 0,027 / 0,028 / 0,077 px com borrão σ = 1 / 2 / 3 px
+  (antes 0,040 / 0,100 / 0,250 px: o blur em uint8 arredondava a imagem suavizada). É o limite inferior teórico do método; o erro real virá de
   ruído, borrão, compressão e iluminação.
 
 ## 6. Reprodutibilidade

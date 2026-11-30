@@ -9,7 +9,7 @@ import data_extraction as de
 
 @pytest.mark.parametrize("y_borda", np.round(np.arange(25.0, 26.01, 0.1), 2))
 def test_canny_parabola_subpixel(borda_sintetica, y_borda):
-    """Medido em 2026-11-28: erro máximo 0,015 px numa borda ideal, como o Sobel."""
+    """Medido em 2026-11-28: erro máximo 0,015 px numa borda ideal, como o Sobel (0,000 após DM-010)."""
     xs, ys = de.EdgeDetector(metodo='canny_parabola').detect_arrays(borda_sintetica(y_borda))
     assert xs.size == 20
     assert np.max(np.abs(ys - y_borda)) < 0.03

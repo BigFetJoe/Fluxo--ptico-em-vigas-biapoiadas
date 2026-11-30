@@ -26,11 +26,25 @@ class FrameData:
 METODOS_DETECCAO = ('sobel', 'canny_parabola', 'canny')
 
 
+def sobel_y_float(image: np.ndarray) -> np.ndarray:
+    """
+    Blur gaussiano 5×5 + Sobel-Y (ksize 3), ambos em float32 (DM-010).
+
+    O blur em uint8 devolvia uint8, isto é, arredondava a imagem suavizada para inteiros. Numa
+    borda larga (vários px de transição) isso cria degraus e patamares no perfil de |Gy|, e o
+    vértice da parábola subpixel passa a depender do arredondamento: erro máximo de 0,05 a
+    0,34 px para borrão óptico σ = 1 a 3 px, contra 0,03 a 0,06 px em float. Como a largura da
+    borda em px muda com a resolução, o artefato contaminaria a análise de resolução.
+    """
+    blur = cv2.GaussianBlur(image.astype(np.float32, copy=False), (5, 5), 0)
+    return cv2.Sobel(blur, cv2.CV_32F, 0, 1, ksize=3)
+
+
 class EdgeDetector:
     """
     Borda superior da viga, por coluna (a cada `step` px). Três métodos (ADR-003):
 
-    - 'sobel' (padrão): Gaussian blur 5×5 → Sobel-Y (ksize 3) → |grad| > grad_threshold →
+    - 'sobel' (padrão): Gaussian blur 5×5 → Sobel-Y (ksize 3), ambos em float32 (DM-010) → |grad| > grad_threshold →
       primeiro máximo local de cima para baixo → interpolação parabólica de 3 pontos.
       Desempates (idênticos à versão original): se nenhuma amostra acima do limiar for máximo
       local, usa a primeira acima do limiar; na primeira ou última linha, posição inteira.
@@ -67,10 +81,7 @@ class EdgeDetector:
         """Versão vetorizada: devolve (xs, ys) como arrays float64, em ordem crescente de x."""
         if self.metodo != 'sobel':
             return self._detect_canny(image_roi, refinar=(self.metodo == 'canny_parabola'))
-        blur = cv2.GaussianBlur(image_roi, (5, 5), 0)
-        # Sobel em int16: com entrada uint8 e ksize 3, |grad| ≤ 4·255 = 1020, então o resultado
-        # é exatamente o mesmo inteiro que em float64, calculado bem mais rápido.
-        grad = cv2.Sobel(blur, cv2.CV_16S, 0, 1, ksize=3)
+        grad = sobel_y_float(image_roi)
         h, w = image_roi.shape
         colunas = np.arange(0, w, self.step)
         G = np.abs(grad[:, ::self.step]).astype(np.float64)   # h × n_colunas
@@ -107,6 +118,8 @@ class EdgeDetector:
         return xs, ys
 
     def _detect_canny(self, image_roi: np.ndarray, refinar: bool) -> Tuple[np.ndarray, np.ndarray]:
+        # cv2.Canny exige imagem de 8 bits: a escolha do pixel inteiro usa o blur em uint8;
+        # o refinamento subpixel (abaixo) usa o blur em ponto flutuante (DM-010).
         blur = cv2.GaussianBlur(image_roi, (5, 5), 0)
         bordas = cv2.Canny(blur, self.canny_baixo, self.canny_alto, apertureSize=3, L2gradient=True)
         h, w = image_roi.shape
@@ -118,7 +131,7 @@ class EdgeDetector:
         xs = colunas[sel].astype(np.float64)
         ys = y0.astype(np.float64)
         if refinar and sel.size:
-            G = np.abs(cv2.Sobel(blur, cv2.CV_16S, 0, 1, ksize=3)[:, ::self.step]).astype(np.float64)
+            G = np.abs(sobel_y_float(image_roi)[:, ::self.step]).astype(np.float64)
             interno = (y0 > 0) & (y0 < h - 1)
             idx = np.nonzero(interno)[0]
             if idx.size:

@@ -10,7 +10,8 @@ def test_precisao_subpixel_borda_ideal(borda_sintetica, y_borda):
     """
     Numa borda ideal (sem ruído nem borrão) o erro deve ficar bem abaixo de 1 px.
     Medido em 2026-11-25: erro máximo de 0,015 px (viés de pixel-locking da parábola +
-    arredondamento para uint8). A tolerância de 0,03 px detecta regressões.
+    arredondamento para uint8). Após DM-010 (blur em float, 2026-11-30): 0,000 px nesta grade
+    (≤ 0,003 px em passos de 0,05 px). A tolerância de 0,03 px detecta regressões.
     """
     pontos, _ = de.EdgeDetector(step=2, grad_threshold=30.0).detect(borda_sintetica(y_borda))
     ys = np.array([p[1] for p in pontos])

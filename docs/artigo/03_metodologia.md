@@ -18,7 +18,8 @@ pixels.
 
 Para cada coluna *x* da ROI, tomada a cada *p* pixels (passo; *p* = 2 nos resultados
 apresentados), a imagem é suavizada por um filtro gaussiano 5×5 e derivada na vertical pelo
-operador de Sobel 3×3, obtendo-se |*G_y*(*x*, *y*)|. A borda superior é o primeiro máximo local
+operador de Sobel 3×3, ambos em ponto flutuante (sem arredondar a imagem suavizada para
+inteiros, DM-010), obtendo-se |*G_y*(*x*, *y*)|. A borda superior é o primeiro máximo local
 (de cima para baixo) de |*G_y*| acima de um limiar *τ* (*τ* = 30 níveis de cinza por pixel nos
 resultados apresentados). A posição é refinada pela parábola que passa pelos três valores em
 torno do máximo *y*₀:

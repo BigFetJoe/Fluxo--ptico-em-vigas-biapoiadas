@@ -29,7 +29,7 @@ Antes de otimizar, é preciso garantir que a otimização **não muda os resulta
 - ✅ **Benchmark** (`app_final/benchmark.py`): tempo por etapa, mediana de *n* execuções,
   histórico em `benchmarks/historico.csv` (commit, máquina, tempos).
 - ✅ **Testes unitários** (pytest, `app_final/tests/`): detector com bordas sintéticas em
-  posição sub-pixel conhecida (erro máximo medido: **0,015 px** numa borda ideal),
+  posição sub-pixel conhecida (erro máximo medido: **0,015 px** numa borda ideal; 0,003 px após DM-010),
   monotonicidade, limiar, passo, ruído, preenchimento de lacunas; análise modal com sinais
   sintéticos (frequência com subamostragem, EVR, forma senoidal, R²). 25 testes.
 - ✅ **Bugs corrigidos:**
@@ -48,6 +48,7 @@ Antes de otimizar, é preciso garantir que a otimização **não muda os resulta
   falta a geometria da viga), diagnóstico de cintilação. 46 testes.
   Caso de referência agora: **f = 44,768 Hz** (antes 44,874; −0,45·Δf) · EVR 99,961 % ·
   forma máx. 7,494 px (antes 7,686) · sem cintilação (SNR 0 dB) · 15,2 s.
+  Após DM-010 (2026-11-30, blur em float): f igual (Δ < 1e-5 Hz) · EVR 99,964 % · forma Δ ≤ 0,0007 px.
 - ⬜ **Pendente do usuário:** vão `L`, posição do segmento filmado (`x0`) e altura da viga
   (escala mm/px) de cada ensaio, para calcular o MAC (DM-007).
 
@@ -118,6 +119,9 @@ Correções pré-MVP trazidas pelos vídeos novos (2026-11-28, ensaio Sony de 06
 
 - ⬜ **Ler o fps real dos metadados** quando houver XML da Sony (`inventario_videos.ler_xml_sony`)
   e mostrar na interface a fonte do fps; avisar quando o fps do contêiner divergir.
+- ✅ **Blur e Sobel em ponto flutuante** (2026-11-30, DM-010): o blur em uint8 arredondava a imagem
+  suavizada e o erro subpixel crescia com a largura da borda em px (até 0,25–0,34 px com borrão
+  σ = 3 px), o que contaminaria a análise de resolução. Agora 0,03–0,08 px; referência regravada.
 - ⬜ **Decodificação 4K é o novo gargalo** (22,7 ms/frame contra ~0,2 ms da Basler): avaliar
   decodificação por hardware (`CAP_PROP_HW_ACCELERATION`), ler com FFmpeg já recortando a ROI
   (`-vf crop`) e em escala de cinza, e paralelizar por vídeo.
@@ -238,7 +242,8 @@ está em [docs/rigor_metodologico.md](docs/rigor_metodologico.md) (§ entre par�
 - ⬜ **Perspectiva/distorção de lente**: calibração com tabuleiro ou justificativa (§5) · *ensaios*
 - ⬜ **Critério de exclusão de colunas** por confiabilidade, reportando quantas saíram (§5) · *Fase 3*
 - ⬜ Medir o **viés sub-pixel** (*pixel-locking*) com o sintético (§5) · *Fase 4* — primeira
-  medida (borda ideal, sem ruído/borrão): ≤ 0,015 px; falta com ruído, borrão e compressão
+  medida (borda ideal, sem ruído/borrão): ≤ 0,015 px; após DM-010, ≤ 0,003 px e 0,03–0,08 px com
+  borrão σ = 1–3 px; falta com compressão
 - ⬜ **Movimento da câmera/tripé**: subtrair o deslocamento de uma referência fixa da cena (§8) · *Fase 3*
 - ⬜ **Borrão de movimento**: comparar velocidade da viga × tempo de exposição (1876 µs) (§8) · *texto*
 - ⬜ **Obturador de cortina (rolling shutter)** da Sony: cada linha é de um instante diferente;

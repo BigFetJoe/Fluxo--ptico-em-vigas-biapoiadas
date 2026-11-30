@@ -116,3 +116,23 @@ bancada de trabalho, fora do repositório (`claude_workspace/decisions/registro_
   'canny' erro ≤ 0,5 px (quantização). Caso de referência: frequência igual ao Sobel em
   menos de 0,001 Hz; EVR 99,96 % (Sobel), 99,51 % (Canny + parábola), 98,24 % (Canny puro).
 - **Efeito no caso de referência:** nenhum (o padrão continua 'sobel').
+
+## DM-010 — Suavização e gradiente em ponto flutuante
+- **Data:** 2026-11-30 · **Quem:** Usuário decidiu corrigir antes da varredura de resolução;
+  implementação pelo Claude · **Revisar:** não
+- **Decisão:** o blur gaussiano 5×5 e o Sobel-Y 3×3 do detector passam a ser calculados em
+  float32 (`data_extraction.sobel_y_float`), também na calibração de escala
+  (`tools.calcular_escala`). Antes, `cv2.GaussianBlur` recebia a imagem uint8 e devolvia uint8,
+  arredondando a imagem suavizada para inteiros. No modo Canny, a escolha do pixel inteiro
+  continua sobre o blur uint8 (`cv2.Canny` exige 8 bits); só o refinamento subpixel usa o float.
+- **Por quê:** o arredondamento cria degraus e patamares no perfil de |G_y|, tanto maiores
+  quanto mais larga a borda em pixels. O erro subpixel passava a depender da largura da borda
+  e, portanto, da resolução — o fator do estudo de sensibilidade.
+- **Verificação (borda sintética, contraste 150, 8 bits, borrão óptico σ simulado em 8× e
+  reduzido por média de área):** erro máximo antes/depois — borda ideal 0,015 / 0,003 px;
+  σ = 1 px 0,040 / 0,027; σ = 2 px 0,100 / 0,028; σ = 3 px 0,250 / 0,077. Com ruído de desvio
+  5 níveis, erro médio 0,019 px. Velocidade: detecção 0,94 → 0,88 s no caso de referência
+  (`benchmarks/historico.csv`).
+- **Efeito no caso de referência (referência da regressão regravada):** frequência
+  44,768030 → 44,768028 Hz; EVR 99,9610 → 99,9643 %; R² 0,999878 → 0,999877; forma modal com
+  diferença máxima de 0,0007 px. Canny + parábola: EVR 99,51 → 99,52 %; Canny puro inalterado.

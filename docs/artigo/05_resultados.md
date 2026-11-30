@@ -5,9 +5,18 @@
 **Detector de borda.** Imagens de uma borda horizontal ideal (sem ruído nem borrão), com a
 transição em posição sub-pixel conhecida *y_b* ∈ [25,0; 26,0] px em passos de 0,1 px e
 contraste de 150 níveis de cinza, foram processadas com o detector da Seção 3.2. O erro
-máximo foi de **0,015 px**, oscilando com a posição dentro do pixel (viés de *pixel-locking*),
-e a posição estimada cresceu monotonicamente com a posição real. Com ruído gaussiano de desvio
-5 níveis, o erro médio permaneceu abaixo de 0,1 px. (Fonte: `tests/test_detector.py`.)
+máximo foi inferior a **0,003 px** (passos de 0,05 px; o resíduo vem da quantização da imagem
+em 8 bits), e a posição estimada cresceu monotonicamente com a posição real. Com ruído
+gaussiano de desvio 5 níveis, o erro médio foi de 0,019 px. (Fonte: `tests/test_detector.py`.)
+
+**Borda borrada e quantização.** Com borrão óptico gaussiano de desvio *σ* = 1, 2 e 3 px
+(simulado em resolução 8 vezes maior e reduzido por média de área), o erro máximo do detector
+foi de 0,027, 0,028 e 0,077 px. Na versão anterior do detector, que suavizava a imagem em 8 bits
+(o filtro devolvia valores arredondados), os erros eram de 0,040, 0,100 e 0,250 px: o
+arredondamento cria patamares no perfil de |*G_y*| que crescem com a largura da borda em
+pixels. Como essa largura muda com a resolução, o artefato contaminaria a análise de
+sensibilidade à resolução; a suavização passou a ser feita em ponto flutuante (DM-010).
+[PENDENTE: incluir figura do perfil de |*G_y*| com e sem arredondamento.]
 
 **Estimação de frequência.** Para senoides com frequência entre dois bins (fração de 0 a 0,9
 de Δ*f*, *f_s* = 440 Hz, *T* = 1863), a estimativa pelo pico do bin errou até 0,5 Δ*f*; a
@@ -23,7 +32,7 @@ inferior a 3 %. No ensaio de referência (Seção 5.2), o valor eficaz do regist
 55 % da amplitude do trecho forçado, por causa dos trechos em repouso.
 
 **Detector de Canny.** Na mesma borda sintética, o modo "Canny + parábola" (limiares 50/150)
-errou no máximo 0,015 px, como o Sobel; o "Canny puro", até 0,5 px, como esperado de uma
+errou no máximo 0,003 px, como o Sobel; o "Canny puro", até 0,5 px, como esperado de uma
 posição inteira. (Fonte: `tests/test_canny.py`.)
 
 ## 5.2 Ensaio de referência (câmera industrial)
@@ -49,7 +58,7 @@ acelerômetro; escala em mm.]
 | Detector | *f* (Hz) | EVR (%) | *R²* livre | Amplitude máx. (px) |
 |---|---|---|---|---|
 | Sobel + parábola | 44,7680 | 99,96 | 0,99988 | 7,494 |
-| Canny + parábola | 44,7678 | 99,51 | 0,99987 | 7,495 |
+| Canny + parábola | 44,7678 | 99,52 | 0,99987 | 7,494 |
 | Canny puro | 44,7676 | 98,24 | 0,99955 | 7,463 |
 
 A frequência é insensível ao detector (diferença inferior a 0,001 Hz), enquanto o EVR cai

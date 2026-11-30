@@ -45,12 +45,12 @@ class EdgeDetector:
         self.grad_threshold = grad_threshold
 
     def detect(self, image_roi: np.ndarray) -> Tuple[List[Tuple[float, float]], np.ndarray]:
-        # Aplicar blur para atenuar ruído de alta frequência
-        blur = cv2.GaussianBlur(image_roi, (5, 5), 0)
-        
-        # Gradiente vertical com Sobel (64-bit float para precisão)
-        grad_y = cv2.Sobel(blur, cv2.CV_64F, 0, 1, ksize=3)
-        grad_abs = np.abs(grad_y)
+        # Aplicar blur para atenuar ruído de alta frequência.
+        # ÚNICA alteração em relação ao código original (DM-010, 2026-11-30): blur e Sobel em
+        # float32 — o original fazia o blur em uint8, que arredondava a imagem suavizada.
+        blur = cv2.GaussianBlur(image_roi.astype(np.float32), (5, 5), 0)
+        grad_y = cv2.Sobel(blur, cv2.CV_32F, 0, 1, ksize=3)
+        grad_abs = np.abs(grad_y).astype(np.float64)
         
         h, w = image_roi.shape
         pontos = []
