@@ -91,7 +91,7 @@ def salvar(fig, nome):
         if nome is None:
             return
     os.makedirs(FIGS, exist_ok=True)
-    for ext in ('png', 'pdf'):
+    for ext in ('png', 'pdf') + (('svg',) if EN else ()):  # SVG: vetorial, inserível no Word
         fig.savefig(os.path.join(FIGS, f'{nome}.{ext}'), dpi=300, bbox_inches='tight')
     print('figura:', nome)
 

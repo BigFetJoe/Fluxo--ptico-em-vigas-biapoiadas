@@ -128,7 +128,7 @@ def figura(en=False):
     pasta = os.path.join(AQUI, '..', 'docs', 'artigo', 'entrega', 'figuras') if en else FIGS
     nome = 'Fig5_physical_validation' if en else 'fig7_validacao_fisica'
     os.makedirs(pasta, exist_ok=True)
-    for ext in ('png', 'pdf'):
+    for ext in ('png', 'pdf') + (('svg',) if en else ()):
         fig.savefig(os.path.join(pasta, f'{nome}.{ext}'), dpi=300, bbox_inches='tight')
 
 

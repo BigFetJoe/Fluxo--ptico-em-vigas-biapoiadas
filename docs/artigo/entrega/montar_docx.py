@@ -76,7 +76,7 @@ def png_tamanho(caminho):
     return struct.unpack('>II', cab[16:24])
 
 
-def figura(rid, n, caminho, nome):
+def figura(rid, n, caminho, nome, rid_svg=None):
     w, h = png_tamanho(caminho)
     chave = os.path.basename(caminho).split('_')[0]
     cx = int(LARGURA_EMU * FRACAO_FIG.get(chave, 1.0))
@@ -87,9 +87,18 @@ def figura(rid, n, caminho, nome):
             '<wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr>'
             '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
             f'<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="0" name="{esc(nome)}"/><pic:cNvPicPr/></pic:nvPicPr>'
-            f'<pic:blipFill><a:blip r:embed="{rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+            f'<pic:blipFill><a:blip r:embed="{rid}">{svg_ext(rid_svg)}</a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
             f'<pic:spPr bwMode="auto"><a:xfrm><a:off x="0" y="0"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
             '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>')
+
+
+def svg_ext(rid_svg):
+    """Versão vetorial (SVG) com o PNG como alternativa, como o Word 2016+ grava."""
+    if not rid_svg:
+        return ''
+    return ('<a:extLst><a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}">'
+            f'<asvg:svgBlip xmlns:asvg="http://schemas.microsoft.com/office/drawing/2016/SVG/main" r:embed="{rid_svg}"/>'
+            '</a:ext></a:extLst>')
 
 
 def tabela(linhas):
@@ -174,7 +183,9 @@ def corpo_de(md, pasta_md):
         elif l.startswith('!['):
             caminho = os.path.join(pasta_md, re.search(r'\((.*?)\)', l).group(1))
             imagens.append(caminho)
-            out.append(figura(f'rId{100 + len(imagens)}', len(imagens), caminho, os.path.basename(caminho)))
+            k = len(imagens)
+            tem_svg = os.path.exists(os.path.splitext(caminho)[0] + '.svg')
+            out.append(figura(f'rId{100 + k}', k, caminho, os.path.basename(caminho), f'rId{200 + k}' if tem_svg else None))
         elif re.match(r'\*\*Fig\. \d+\.\*\*', l):
             rot = re.match(r'\*\*(Fig\. \d+\.)\*\*', l).group(1)
             out.append(par('figurecaption', run(rot, b=True) + runs_inline(l[len(rot) + 4:]),
@@ -218,9 +229,14 @@ def main(md_path, base_docx, saida):
     rels = re.sub(r'<Relationship [^>]*Type="[^"]*(?:%s)"[^>]*/>' % '|'.join(re.escape(t) for t in tipos_desc), '', rels)
     novas = ''.join(f'<Relationship Id="rId{100 + k}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
                     f'Target="media/fig{k}.png"/>' for k in range(1, len(imagens) + 1))
+    novas += ''.join(f'<Relationship Id="rId{200 + k}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
+                     f'Target="media/fig{k}.svg"/>' for k, c in enumerate(imagens, 1)
+                     if os.path.exists(os.path.splitext(c)[0] + '.svg'))
     rels = rels.replace('</Relationships>', novas + '</Relationships>')
     tipos = zin.read('[Content_Types].xml').decode('utf-8')
     tipos = re.sub(r'<Override PartName="/word/(?:comments|commentsExtended|commentsIds|commentsExtensible|people)\.xml"[^>]*/>', '', tipos)
+    if 'Extension="svg"' not in tipos:
+        tipos = tipos.replace('<Default Extension="png"', '<Default Extension="svg" ContentType="image/svg+xml"/><Default Extension="png"')
     core = zin.read('docProps/core.xml').decode('utf-8')
     titulo = re.search(r'^# (.+)$', md, re.M).group(1)
     core = re.sub(r'<dc:title>.*?</dc:title>', f'<dc:title>{esc(titulo)}</dc:title>', core)
@@ -246,6 +262,9 @@ def main(md_path, base_docx, saida):
             zout.writestr(item, dados)
         for k, caminho in enumerate(imagens, 1):
             zout.write(caminho, f'word/media/fig{k}.png')
+            svg = os.path.splitext(caminho)[0] + '.svg'
+            if os.path.exists(svg):
+                zout.write(svg, f'word/media/fig{k}.svg')
     print(f'{saida}: {len(imagens)} figuras, {corpo.count("<w:tbl>")} tabelas, {corpo.count("<w:p>")} parágrafos')
 
 

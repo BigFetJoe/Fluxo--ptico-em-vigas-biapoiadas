@@ -133,7 +133,9 @@ dentro de 5 % do pico até *r* = 16 em todos os clipes — quando a vibração o
 da imagem analisada — e dentro de 10 % até *r* = 24 (0,24 a 0,46 px); a partir daí a diferença
 cresce rapidamente: 11 a 24 % em *r* = 32 e 40 a 55 % em *r* = 48 (Figs. 2b e 3). A diferença em
 *r* = 2 a 16 (0,4 a 5 %) inclui o ruído da própria referência: em *r* = 1 o ruído da forma entre
-metades do registro foi de 0,2 a 2,8 % do pico.
+metades do registro foi de 0,2 a 2,8 % do pico. Como o passo entre colunas é fixo em pixels, o
+número de colunas também cai com *r* (1920 em *r* = 1, 60 em *r* = 32): parte da piora pode vir de
+haver menos colunas, e não da precisão da borda; os dois efeitos não foram separados aqui.
 
 **O MAC não detecta essas diferenças.** Nos mesmos dados, o MAC em relação a *r* = 1 foi de 0,984
 a 0,996 em *r* = 32, com diferenças RMS de 11 a 24 % do pico, e de 0,92 a 0,98 em *r* = 48, com
@@ -155,7 +157,9 @@ afirmar nada sobre a detecção de dano pela curvatura.
 Na resolução cheia, a falta de luz reduziu o EVR para 90,6 % (seno) e 61,9 % (ruído), contra
 99,7 e 98,9 % com luz alta, e aumentou o resíduo por coluna de 0,010–0,020 mm para
 0,062–0,087 mm (Fig. 5). Os clipes sem luz foram gravados com ganho de 19 a 21 dB pela exposição
-automática (Seção 4.3). Com *r* = 2, o EVR desses clipes subiu para 98,8 e 98,9 % e o resíduo
+automática (Seção 4.3), o que amplifica o ruído do sensor cerca de 9 a 11 vezes; esse ruído faz a
+borda detectada tremer de forma independente em cada coluna e quadro, e isso não entra no
+primeiro componente. Com *r* = 2, o EVR desses clipes subiu para 98,8 e 98,9 % e o resíduo
 caiu para 0,011–0,023 mm: a média de 2 × 2 pixels remove a maior parte do ruído do sensor. A
 frequência e a forma não dependeram da iluminação dentro da faixa válida. Como a exposição era
 automática, o efeito atribuído à luz é o do ganho que a câmera aplicou para compensá-la.
