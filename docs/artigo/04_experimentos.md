@@ -57,8 +57,8 @@ foco e distância focal — formulário enviado ao responsável pela filmagem.]
 
 **Enquadramentos.** O enquadramento aberto mostra quase o vão inteiro (escala de 0,256 mm/px
 pela altura da viga); o aproximado, obtido por zoom óptico com a câmera no mesmo lugar, mostra
-cerca de 183 mm em torno do meio do vão (0,0476 mm/px), isto é, 5,1 a 5,3 vezes mais pixels por
-milímetro. Que o zoom é óptico, e não digital, foi verificado pela correlação espacial do ruído
+cerca de 183 mm em torno do meio do vão (0,0476 mm/px), isto é, cerca de 5,4 vezes mais pixels por
+milímetro pelas escalas calibradas (5,1 a 5,3 vezes pela altura aparente da viga). Que o zoom é óptico, e não digital, foi verificado pela correlação espacial do ruído
 temporal num fundo estático: 0,42–0,44 a 1 px e nula a partir de 2 px nos dois enquadramentos,
 enquanto uma ampliação digital de 5 vezes estenderia a correlação a cerca de 5 px (D-074). Em
 todos os clipes, o meio do vão está no centro horizontal da imagem.
