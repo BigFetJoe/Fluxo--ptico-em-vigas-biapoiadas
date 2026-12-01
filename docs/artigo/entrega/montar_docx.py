@@ -10,6 +10,7 @@ Uso:
 Só biblioteca padrão. Do pacote-base aproveita estilos, numeração, tema, fontes, configurações e
 a seção (página/margens); descarta corpo, figuras e comentários.
 """
+import datetime
 import html
 import os
 import re
@@ -243,9 +244,22 @@ def main(md_path, base_docx, saida):
     core = zin.read('docProps/core.xml').decode('utf-8')
     titulo = re.search(r'^# (.+)$', md, re.M).group(1)
     core = re.sub(r'<dc:title>.*?</dc:title>', f'<dc:title>{esc(titulo)}</dc:title>', core)
-    core = re.sub(r'<dc:creator>.*?</dc:creator>', '<dc:creator>montar_docx.py</dc:creator>', core)
+    autor = 'João Manoel Borges de Souza'
+    agora = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    core = re.sub(r'<dc:creator>.*?</dc:creator>', f'<dc:creator>{autor}</dc:creator>', core)
     core = re.sub(r'<dc:description>.*?</dc:description>', '<dc:description></dc:description>', core)
-    core = re.sub(r'<cp:lastModifiedBy>.*?</cp:lastModifiedBy>', '<cp:lastModifiedBy></cp:lastModifiedBy>', core)
+    core = re.sub(r'<cp:lastModifiedBy>.*?</cp:lastModifiedBy>', f'<cp:lastModifiedBy>{autor}</cp:lastModifiedBy>', core)
+    core = re.sub(r'<cp:revision>.*?</cp:revision>', '<cp:revision>1</cp:revision>', core)
+    core = re.sub(r'(<dcterms:(?:created|modified)[^>]*>).*?(</dcterms:)', lambda m: m.group(1) + agora + m.group(2), core)
+    # app.xml próprio: sem título nem estatísticas herdados do arquivo-base (o Word recalcula ao salvar)
+    app = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+           '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" '
+           'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">'
+           '<Template>Normal</Template><Application>Microsoft Office Word</Application><DocSecurity>0</DocSecurity>'
+           '<ScaleCrop>false</ScaleCrop><LinksUpToDate>false</LinksUpToDate><SharedDoc>false</SharedDoc>'
+           '<HyperlinksChanged>false</HyperlinksChanged><AppVersion>16.0000</AppVersion></Properties>')
+    # controle de alterações desligado (vinha ligado no arquivo-base)
+    settings = re.sub(r'<w:trackRevisions[^>]*/>', '', zin.read('word/settings.xml').decode('utf-8'))
 
     with zipfile.ZipFile(saida, 'w', zipfile.ZIP_DEFLATED) as zout:
         for item in zin.infolist():
@@ -260,6 +274,10 @@ def main(md_path, base_docx, saida):
                 dados = tipos.encode('utf-8')
             elif n == 'docProps/core.xml':
                 dados = core.encode('utf-8')
+            elif n == 'docProps/app.xml':
+                dados = app.encode('utf-8')
+            elif n == 'word/settings.xml':
+                dados = settings.encode('utf-8')
             else:
                 dados = zin.read(n)
             zout.writestr(item, dados)
