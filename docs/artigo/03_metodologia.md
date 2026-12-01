@@ -85,8 +85,8 @@ São calculadas duas comparações com o primeiro modo da viga biapoiada (Seçã
    discrimina pouco (*R²* = 0,9999 no caso de referência).
 2. **Geometria fixa:** com o vão *L* e a posição *x*₀ da borda esquerda da ROI no vão, cada
    coluna corresponde à posição *s_j* = *x*₀ + *x_j*·*s*; compara-se a forma **não suavizada**
-   com sin(π*s_j*/*L*) pelo MAC e pelo *R²* com apenas a amplitude ajustada (DM-007).
-   [PENDENTE: geometria da viga.]
+   com sin(π*s_j*/*L*) pelo MAC e pelo *R²* com apenas a amplitude ajustada (DM-007). Aqui,
+   *L* = 840 mm e *x*₀ vem de o meio do vão estar no centro horizontal da imagem (Seção 4.3).
 
 ## 3.7 Diagnóstico de cintilação
 
@@ -114,8 +114,8 @@ A redução digital não reproduz a óptica, a compressão nem o ruído de um se
 resolução — a média de área reduz o ruído por pixel. Como validação física, usam-se os clipes
 gravados com zoom óptico (≈ 5,1–5,3 × mais pixels por milímetro que o enquadramento aberto):
 o clipe com zoom reduzido por esse fator é comparado ao clipe aberto na mesma condição de
-excitação e iluminação [PENDENTE: resultado; ressalvas: tomadas diferentes e exposição
-automática diferente entre os enquadramentos].
+excitação e iluminação, com as ressalvas de que são tomadas diferentes e de que a exposição
+automática diferiu entre os enquadramentos (resultado na Seção 5.5.5).
 
 ## 3.9 Verificação da implementação
 

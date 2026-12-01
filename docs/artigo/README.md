@@ -28,3 +28,7 @@ que, na hora de escrever o artigo de verdade, a base já exista e seja rastreáv
 - **Atualização:** a cada etapa do ROADMAP concluída, a seção correspondente é atualizada no
   mesmo commit.
 - **Idioma:** português; o artigo final pode ser traduzido.
+
+## Versão de entrega
+
+`entrega/artigo_ICOVP_resolucao_EN.md`: versão enxuta em inglês, no formato do artigo-irmão do ICOVP (D-093), com as figuras em `entrega/figuras/` (geradas por `app_final/figuras_artigo.py --quadros --en` e `app_final/validacao_fisica.py`). Esta pasta (`00`–`07`) continua como versão longa de trabalho, em português.

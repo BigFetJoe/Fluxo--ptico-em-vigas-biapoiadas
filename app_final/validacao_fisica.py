@@ -100,22 +100,42 @@ def main():
     with pd.option_context('display.width', 250, 'display.max_columns', 20):
         print(t.round(4).to_string(index=False))
 
+    # formas filtradas guardadas para refazer a figura sem reprocessar as matrizes
+    json.dump([{'luz': c[0], 'x_aberto': np.round(c[1], 3).tolist(), 'phi_aberto': np.round(c[2], 7).tolist(),
+                'x_aprox': np.round(c[3], 3).tolist(), 'phi_aprox': np.round(c[4], 7).tolist(),
+                'lo': float(c[5]), 'hi': float(c[6])} for c in curvas],
+              open(os.path.join(DADOS, 'validacao_fisica_formas.json'), 'w', encoding='utf-8'))
+    figura()
+
+
+def figura(en=False):
+    """Fig. 7 (PT) ou Fig. 6 da versão de entrega (EN), a partir de validacao_fisica_formas.json."""
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
+    curvas = json.load(open(os.path.join(DADOS, 'validacao_fisica_formas.json'), encoding='utf-8'))
+    luz_en = {'sem luz': 'no added light', 'luz média': 'medium light', 'luz alta': 'high light'}
     plt.rcParams.update({'font.size': 9, 'axes.grid': True, 'grid.alpha': 0.3})
     fig, axs = plt.subplots(1, len(curvas), figsize=(3.4 * len(curvas), 2.8), squeeze=False)
-    for a, (luz, xa, pa, xz, pz, lo, hi) in zip(axs[0], curvas):
-        a.plot(xa, pa, color='0.45', lw=0.8, label='aberto, r = 1')
-        a.plot(xz, pz, color='#c8102e', lw=1, label='aproximado, r = 5,2')
-        a.axvspan(lo, hi, color='0.9', zorder=0)
-        a.set(xlabel='posição no vão (mm)', title=f'{luz} (5–50 Hz)')
+    for a, c in zip(axs[0], curvas):
+        a.plot(c['x_aberto'], c['phi_aberto'], color='0.45', lw=0.8, label='full span, r = 1' if en else 'aberto, r = 1')
+        a.plot(c['x_aprox'], c['phi_aprox'], color='#c8102e', lw=1, label='zoomed, r = 5.2' if en else 'aproximado, r = 5,2')
+        a.axvspan(c['lo'], c['hi'], color='0.9', zorder=0)
+        a.set(xlabel='position along the span (mm)' if en else 'posição no vão (mm)',
+              title=f"{luz_en[c['luz']] if en else c['luz']} (5–50 Hz)")
         a.legend(fontsize=6)
-    axs[0][0].set_ylabel('1º componente, RMS (mm)')
-    os.makedirs(FIGS, exist_ok=True)
+    axs[0][0].set_ylabel('1st component, RMS (mm)' if en else '1º componente, RMS (mm)')
+    pasta = os.path.join(AQUI, '..', 'docs', 'artigo', 'entrega', 'figuras') if en else FIGS
+    nome = 'Fig6_physical_validation' if en else 'fig7_validacao_fisica'
+    os.makedirs(pasta, exist_ok=True)
     for ext in ('png', 'pdf'):
-        fig.savefig(os.path.join(FIGS, f'fig7_validacao_fisica.{ext}'), dpi=300, bbox_inches='tight')
+        fig.savefig(os.path.join(pasta, f'{nome}.{ext}'), dpi=300, bbox_inches='tight')
 
 
 if __name__ == '__main__':
-    main()
+    import sys
+    if '--so-figura' in sys.argv:
+        figura(en='--en' in sys.argv)
+    else:
+        main()
+        figura(en=True)
