@@ -48,7 +48,7 @@ TRAD = {'seno 20 Hz': '20 Hz sine', 'ruído branco': 'white noise', 'sem luz': '
         'luz média': 'medium light', 'luz alta': 'high light'}
 NOMES_EN = {'fig1_exemplo_reducao': 'Fig1_reduction_example', 'fig2_frequencia_forma_vs_fator': 'Fig2_frequency_shape_vs_r',
             'fig3_forma_vs_amplitude_px': None, 'fig4_mac_vs_diferenca': 'Fig3_MAC_vs_difference',
-            'fig6_curvatura': 'Fig4_curvature_noise', 'fig5_evr_iluminacao': 'Fig5_EVR_lighting'}
+            'fig6_curvatura': 'Fig4_curvature_noise', 'fig5_evr_iluminacao': None}
 
 
 def T(pt, en):
