@@ -165,17 +165,17 @@ Correções pré-MVP trazidas pelos vídeos novos (2026-11-28, ensaio Sony de 06
   (frames processados / total), preview da detecção de borda ao vivo sobre o 1º frame,
   resumo dos resultados (frequência, EVR, R²/MAC) na própria janela.
 
-## Fase 4 — Análise de sensibilidade automática ⬜ (objetivo final)
+## Fase 4 — Análise de sensibilidade automática 🟡 (objetivo final)
 
 - ⬜ **Referência "viga perfeita":**
   - gerador de **vídeo sintético** de viga com deslocamento conhecido (erro absoluto exato);
   - frequência do **acelerômetro** e modelo analítico Euler-Bernoulli para os vídeos reais.
 - ⬜ **Métricas de erro:** erro relativo da frequência, **MAC** da forma modal, RMSE do
   deslocamento (sintético), EVR, % de pontos interpolados, tempo de processamento.
-- ⬜ **Motor de varredura:** grade fatorial (resolução × limiar baixo × limiar alto) e
+- 🟡 **Motor de varredura** (2026-12-01: feito para a resolução — `varredura_resolucao.py`, 9 clipes Sony, métricas sem suavização; falta a grade com os limiares): grade fatorial (resolução × limiar baixo × limiar alto) e
   amostragem Latin Hypercube para mais parâmetros; cache de resultados (não reprocessar
   combinações já feitas); execução paralela; tabela consolidada `resultados.csv`.
-- ⬜ **Plotagem automática:** erro × parâmetro (com barras de erro entre tomadas), mapas de
+- 🟡 **Plotagem automática** (2026-12-01: `figuras_artigo.py`, Figs. 1–6, e `validacao_fisica.py`, Fig. 7; faltam barras entre tomadas e mapas de calor): erro × parâmetro (com barras de erro entre tomadas), mapas de
   calor de erro para pares de parâmetros, superfície de erro, região ótima destacada.
 - ⬜ **Sensibilidade global:** índices de Sobol / Morris (`SALib`) para ranquear a influência
   de cada parâmetro.
@@ -247,7 +247,7 @@ está em [docs/rigor_metodologico.md](docs/rigor_metodologico.md) (§ entre par�
   (obturador global, 640×480, ~436 fps) × Sony de vídeo (obturador de cortina, 4K, 119,88 fps,
   exposição automática), na mesma viga · *Fase 4 / artigo*
 - ⬜ **Repetições**: média ± desvio e IC entre as 2 tomadas × 6 posições; ANOVA com tamanho de efeito (§4, §8) · *Fase 4*
-- 🟡 **Resolução física × digital**: pares aberto × zoom da Sony (zoom óptico, ≈ 5,1–5,3×; D-074) contra `cv2.resize` (§4); as distâncias da Basler ficaram de fora (resolução baixa, D-069)
+- ✅ **Resolução física × digital** (2026-12-01, DM-012): pares aberto × zoom da Sony (zoom óptico, ≈ 5,1–5,3×; D-074) contra `cv2.resize`; na mesma escala, o aberto real teve ruído 3,8–9,4× maior e não achou o modo em 2 de 3 tomadas — a redução digital é otimista. As distâncias da Basler ficaram de fora (D-069)
 - ⬜ **Parâmetros em unidades físicas ou normalizadas** ao reduzir a resolução (passo em mm,
   limiares relativos ao contraste), para não confundir efeitos (§8) · *Fase 3*
 - ⬜ **Correlação espacial entre colunas** (§8): o blur 5×5 e o Sobel misturam colunas vizinhas,
@@ -285,12 +285,12 @@ está em [docs/rigor_metodologico.md](docs/rigor_metodologico.md) (§ entre par�
 - ✅ `metadados.json` por execução (parâmetros, fps, escala, commit, versões, tempo) (§6) · *Fase 3* — feito 2026-12-01
 - ⬜ Versões fixadas, tag do commit do artigo, script único das figuras, dados com DOI (§6) · *Fase 5*
 
-## Fase 5 — Artigo ⬜
+## Fase 5 — Artigo 🔜
 
 - ✅ Documentação acadêmica paralela iniciada em `docs/artigo/` (2026-11-28): seções 0–7 e
   referências, com o que já foi feito e `[PENDENTE: …]` no que falta. Atualizar a cada fase.
 
-- ⬜ Script único que regenera todas as figuras e tabelas do artigo.
+- 🟡 Script único que regenera as figuras e tabelas do artigo (`figuras_artigo.py` + `validacao_fisica.py`; dados versionados em `docs/artigo/dados/`).
 - ⬜ Fixar versões das dependências e marcar o commit usado (tag `v1.0-artigo`).
 - ⬜ Publicar dados (Zenodo, com DOI) e citar código e dados.
 - ⬜ Fechar os itens pendentes de **Rigor metodológico** acima.

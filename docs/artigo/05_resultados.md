@@ -35,7 +35,7 @@ inferior a 3 %. No ensaio de referência (Seção 5.2), o valor eficaz do regist
 errou no máximo 0,003 px, como o Sobel; o "Canny puro", até 0,5 px, como esperado de uma
 posição inteira. (Fonte: `tests/test_canny.py`.)
 
-## 5.2 Ensaio de referência (câmera industrial)
+## 5.2 Ensaio de referência (câmera industrial) — material de apoio, fora do artigo do congresso
 
 | Grandeza | Valor |
 |---|---|
@@ -87,88 +87,158 @@ do clipe C1322. (Fonte: `benchmarks/historico.csv`.)
 
 ## 5.5 Sensibilidade à resolução espacial
 
-> **[EM REVISÃO — 2026-11-30]** Os números desta seção vêm da 1ª varredura, cujas métricas de
-> forma usavam a forma suavizada por Savitzky-Golay (janela fixa de 51 colunas, que cresce de
-> 4,9 mm em *r* = 1 para 155 mm em *r* = 32) e o MAC, pouco sensível a diferenças locais. Com a
-> forma não suavizada, a diferença RMS em relação a *r* = 1 ficou abaixo de 5,3 % do pico até
-> *r* = 16, mas chegou a 14–33 % em *r* = 32: a faixa válida é menor que a indicada abaixo. A
-> varredura está sendo refeita com métricas sem suavização e ROI estendida para baixo (D-079).
-
 ### 5.5.1 Desenho
 
-Seis clipes do enquadramento aproximado (zoom óptico, centro do vão no centro da imagem, sem
+Seis clipes do enquadramento aproximado (zoom óptico; centro do vão no centro da imagem; sem
 acelerômetro em cena) foram processados com fatores de redução *r* ∈ {1; 2; 4; 5,2; 8; 16; 24;
-32; 48; 64; 96} (Seção 3.8): três com excitação senoidal em 20 Hz (C1322, C1323, C1324: sem luz,
-luz média, luz alta) e três com ruído branco (C1319, C1320, C1321, idem). Em todos: 5 s iniciais
-descartados (cartão), ROI de 50 a 62 % da altura na largura toda (3840 × 259 px em *r* = 1),
-detector Sobel + parábola com passo de 2 px, escala calibrada pela altura de 5,6 mm da viga
-(0,0476 mm/px; o campo cobre de *x* ≈ 329 a 511 mm do vão de 840 mm), 1561 a 1861 quadros
-(13 a 15,5 s; Δ*f* = 0,064–0,077 Hz). A referência de cada clipe é o próprio clipe em *r* = 1:
-erro de frequência relativo, MAC entre as formas nas mesmas posições físicas (MAC_r1) e
-variação da amplitude em mm. O fator 5,2 corresponde à razão de escala entre os enquadramentos
-aproximado e aberto (Seção 4.3). (Fonte: `app_final/varredura_resolucao.py`,
-`app_final/rodar_varredura_sony.sh`; tabelas em `docs/artigo/dados/varredura_resolucao/`.)
+32; 48; 64; 96} (Seção 3.8; exemplo na Fig. 1): C1322, C1323 e C1324 com excitação senoidal em
+20 Hz e C1319, C1320 e C1321 com ruído branco, cada trio sem luz, com luz média e com luz alta.
+Os três clipes do enquadramento aberto com ruído branco (C1315, C1316, C1317) foram processados
+com *r* de 1 a 32 e servem à validação física (5.5.5). Em todos: 5 s iniciais descartados
+(cartão), detector Sobel + parábola com passo de 2 px, escala calibrada pela altura de 5,6 mm
+da viga (0,0476 mm/px no aproximado, 0,256 mm/px no aberto), 1561 a 1861 quadros no aproximado
+(13,0 a 15,5 s; Δ*f* = 0,064–0,077 Hz). A ROI começa rente à borda superior da viga (50 % da
+altura da imagem) e se estende só para baixo (até 85 % no aproximado e 65 % no aberto), para que
+nos fatores grandes ela não fique com poucas linhas sem incluir mais fundo acima da viga
+(ver 5.5.4).
 
-### 5.5.2 Faixa em que a medição se mantém
+A referência de cada clipe é o próprio clipe em *r* = 1. As métricas de forma usam a forma
+**não suavizada** — o primeiro componente da decomposição, sem Savitzky-Golay —, comparada nas
+mesmas posições físicas: diferença RMS e diferença máxima em relação a *r* = 1, divididas pelo
+pico da forma em *r* = 1; ruído da forma, estimado pela diferença entre as formas das duas
+metades do registro; resíduo por coluna (RMS temporal do que sobra após o primeiro componente);
+e ruído de curvatura (segunda diferença da forma, entre metades do registro), relativo à
+curvatura de pico do primeiro modo, *A*(π/*L*)². (Fonte: `app_final/varredura_resolucao.py`,
+`app_final/rodar_varredura_sony.sh`; tabelas e formas em
+`docs/artigo/dados/varredura_resolucao/`; figuras por `app_final/figuras_artigo.py`.)
 
-| Clipe | Excitação | Luz | *f* em *r* = 1 (Hz) | EVR em *r* = 1 / 2 (%) | Maior *r* válido¹ | Amplitude nesse *r* (px)² |
+### 5.5.2 Frequência e forma
+
+| Clipe | Excitação | Luz | *f* em *r* = 1 (Hz) | Maior *r* com diferença da forma ≤ 5 % (amplitude na imagem) | ≤ 10 % | Diferença em *r* = 32 / 48 |
 |---|---|---|---|---|---|---|
-| C1322 | seno 20 Hz | sem | 20,000 | 90,6 / 98,8 | 48 | 0,12 |
-| C1323 | seno 20 Hz | média | 20,000 | 96,9 / 99,8 | 32 | 0,30 |
-| C1324 | seno 20 Hz | alta | 20,001 | 99,7 / 99,9 | 32 | 0,31 |
-| C1319 | ruído branco | sem | 21,744 | 61,9 / 98,9 | 48 | 0,06 |
-| C1321 | ruído branco | alta | 21,616 | 98,9 / 98,9 | 32 | 0,19 |
-| C1320 | ruído branco | média | — (ver 5.5.4) | 99,9 / 99,9 | — | — |
+| C1322 | seno 20 Hz | sem | 20,000 | 24 (0,42 px) | 24 | 11 % / 44 % |
+| C1323 | seno 20 Hz | média | 20,000 | 16 (0,63 px) | 24 | 20 % / 51 % |
+| C1324 | seno 20 Hz | alta | 20,001 | 24 (0,46 px) | 24 | 17 % / 49 % |
+| C1319 | ruído branco | sem | 21,744 | 16 (0,35 px) | 24 | 12 % / 40 % |
+| C1321 | ruído branco | alta | 21,616 | 16 (0,46 px) | 24 | 24 % / 55 % |
 
-¹ Maior fator com |Δ*f*| < Δ*f* e MAC_r1 ≥ 0,98 em relação a *r* = 1.
-² Amplitude máxima da forma modal em pixels da imagem reduzida; em *r* = 1 ela é de 10,0–10,6 px
-(0,48–0,51 mm) nos clipes senoidais e de 5,8 e 7,5 px (0,28 e 0,36 mm) nos de ruído.
+Critério: diferença RMS da forma em relação a *r* = 1, em % do pico, e |Δ*f*| < Δ*f*, válidos em
+todos os fatores até o indicado. Em *r* = 1 a amplitude da forma é de 10,0–10,6 px (0,48–0,51 mm)
+nos clipes senoidais e de 5,8 e 7,5 px (0,28 e 0,36 mm) nos de ruído.
 
-Até *r* = 32 — imagem de 120 × 8 px na ROI, 60 colunas, cerca de 1,5 mm por pixel — a
-frequência variou no máximo 0,008 Δ*f* (menos de 0,001 Hz) e o MAC_r1 ficou acima de 0,985 em
-todos os clipes válidos. A amplitude em mm variou no máximo 5 % até *r* = 24; em *r* = 32, de
-−3 a −20 %. Em *r* = 32 a vibração ocupa apenas 0,16 a 0,31 px da imagem analisada, isto é,
-algumas vezes a precisão do detector numa borda borrada (0,03–0,08 px, Seção 5.1): a
-estimativa sobrevive porque a decomposição em valores singulares combina dezenas de colunas e
-milhares de quadros. Nenhuma tendência sistemática da frequência com *r* foi observada.
+A frequência praticamente não mudou com a resolução: até *r* = 48 (80 × 16 px na ROI), a
+diferença em relação a *r* = 1 foi de no máximo 0,008 Δ*f* (menos de 0,001 Hz), e até *r* = 96
+(40 × 8 px), de no máximo 0,074 Δ*f* (Fig. 2a). A forma se manteve
+dentro de 5 % do pico até *r* = 16 em todos os clipes — quando a vibração ocupa 0,35 a 0,63 px
+da imagem analisada — e dentro de 10 % até *r* = 24 (0,24 a 0,46 px); a partir daí a diferença
+cresce rapidamente: 11 a 24 % em *r* = 32 e 40 a 55 % em *r* = 48 (Figs. 2b e 3). A diferença em
+*r* = 2 a 16 (0,4 a 5 %) inclui o ruído da própria referência: em *r* = 1 o ruído da forma entre
+metades do registro foi de 0,2 a 2,8 % do pico.
 
-A partir de *r* = 48 os resultados se degradam de forma abrupta: em C1323, C1324 e C1321 o MAC_r1
-cai para 0,11–0,12 e a amplitude cresce artificialmente (de 7 a 12 vezes), sinal de saltos da
-borda entre linhas; em *r* = 64 a taxa de detecção cai para 0,56–0,99 e, em *r* = 96, para
-0,07–0,60, com a frequência perdida. Nesses fatores a viga, de 117 px de altura em *r* = 1, ocupa
-1 a 2,4 px — menos que o núcleo 5 × 5 da suavização — e a própria ROI tem 3 a 5 linhas, de modo
-que a degradação mistura a perda de resolução com o efeito de borda da ROI.
-[PENDENTE: repetir *r* ≥ 32 com ROI mais alta para separar os dois efeitos.]
+**O MAC não detecta essas diferenças.** Nos mesmos dados, o MAC em relação a *r* = 1 foi de 0,984
+a 0,996 em *r* = 32, com diferenças RMS de 11 a 24 % do pico, e de 0,92 a 0,98 em *r* = 48, com
+diferenças de 40 a 55 % (Fig. 4): pelo critério usual (MAC > 0,9), todas essas formas seriam
+consideradas concordantes. Na primeira análise deste estudo, que
+usava o MAC e a forma suavizada por Savitzky-Golay (janela fixa de 51 colunas, que equivale a
+4,9 mm em *r* = 1 e a 155 mm em *r* = 32), a faixa válida parecia ir até *r* = 32; com métricas sem
+suavização, ela vai até *r* = 16–24.
 
-### 5.5.3 Iluminação e resolução
+**A curvatura não é mensurável neste trecho.** O ruído de curvatura foi maior que a curvatura de
+pico do modo em todos os fatores e clipes — de 9 mil a 480 mil vezes em *r* = 1 a 1,3–32 vezes em
+*r* = 96 (Fig. 6). Ele diminui com *r* porque o espaçamento entre colunas cresce, e a segunda
+diferença amplifica menos o ruído; mas a curvatura do primeiro modo nos 183 mm centrais é
+pequena (≈ 7 × 10⁻⁶ mm⁻¹ para 0,5 mm de amplitude). Com estes dados, portanto, não se pode
+afirmar nada sobre a detecção de dano pela curvatura.
 
-Na resolução cheia, o EVR caiu com a falta de luz: 90,6 % (seno) e 61,9 % (ruído) sem luz,
-contra 99,7 e 98,9 % com luz alta. Os clipes sem luz foram gravados com ganho de 19–21 dB pela
-exposição automática (Seção 4.3), e o ruído do sensor, sem correlação entre pixels, entra como
-componente não estrutural na decomposição. Com *r* = 2 o EVR desses clipes subiu para 98,8 e
-98,9 %, igualando-se ao dos clipes com luz: a média de 2 × 2 pixels já remove a maior parte do
-ruído. A frequência e a forma não foram afetadas pela iluminação em nenhum fator até *r* = 32.
-Como a exposição era automática, o efeito atribuído à luz é, na verdade, o do ganho que a câmera
-aplicou para compensá-la.
+### 5.5.3 Iluminação
 
-### 5.5.4 Casos anômalos
+Na resolução cheia, a falta de luz reduziu o EVR para 90,6 % (seno) e 61,9 % (ruído), contra
+99,7 e 98,9 % com luz alta, e aumentou o resíduo por coluna de 0,010–0,020 mm para
+0,062–0,087 mm (Fig. 5). Os clipes sem luz foram gravados com ganho de 19 a 21 dB pela exposição
+automática (Seção 4.3). Com *r* = 2, o EVR desses clipes subiu para 98,8 e 98,9 % e o resíduo
+caiu para 0,011–0,023 mm: a média de 2 × 2 pixels remove a maior parte do ruído do sensor. A
+frequência e a forma não dependeram da iluminação dentro da faixa válida. Como a exposição era
+automática, o efeito atribuído à luz é o do ganho que a câmera aplicou para compensá-la.
 
-No clipe C1320 (ruído branco, luz média), o primeiro componente da decomposição não é o modo
-de vibração, e sim uma deriva lenta (pico em 0,03 Hz, abaixo do primeiro bin, com amplitude de
-0,79 mm e EVR de 99,9 %), em todos os fatores. A falha não depende da resolução e foi excluída
-da tabela. [PENDENTE: investigar a origem da deriva (movimento da câmera, ajuste automático de
-exposição, deriva do excitador) e avaliar um filtro passa-alta antes da decomposição.]
+### 5.5.4 Casos anômalos e cuidados
 
-As frequências obtidas com ruído branco em C1319 e C1321, 21,744 e 21,616 Hz, diferem em
-0,128 Hz (0,6 %, cerca de 1,7 Δ*f*) entre tomadas da mesma montagem. [PENDENTE: comparar com a
-repetibilidade das três tomadas de C1307–C1309 e com o acelerômetro.]
+**Deriva lenta.** No clipe C1320 (ruído, luz média), em todos os fatores, e no clipe aberto C1315
+(ruído, sem luz), em resolução cheia, o primeiro componente da decomposição é uma deriva lenta
+(pico em 0,03–0,05 Hz, abaixo do primeiro bin), e não o modo: o pipeline remove só a tendência
+linear. C1320 foi excluído das tabelas; na validação física (5.5.5) os dois enquadramentos são
+filtrados igualmente. [PENDENTE: origem da deriva — movimento da câmera, ajuste automático de
+exposição ou do excitador.]
 
-### 5.5.5 Validação física: enquadramento aberto × aproximado
+**Falsas bordas com ganho alto.** O detector toma, em cada coluna, o primeiro máximo do gradiente
+acima do limiar, de cima para baixo. Em resolução cheia, com ganho de 19–21 dB, o ruído do fundo
+passa desse limiar: estendendo a ROI 15 pontos percentuais para cima da viga, o EVR de C1322 em
+*r* = 1 caiu de 90,6 % para 18 %. Por isso a ROI começa rente à viga. Parte da diferença entre
+*r* = 1 e *r* = 2 nos clipes sem luz pode vir de detecções espúrias na própria referência.
 
-[PENDENTE: clipes abertos C1315–C1317 (ruído branco, sem acelerômetro em cena, *r* de 1 a 32) em
-processamento. Comparação prevista: C1319–C1321 em *r* = 5,2 contra C1315–C1317 em *r* = 1, no
-trecho comum do vão. Ressalvas: tomadas diferentes; exposição automática diferente entre os
-enquadramentos (sem luz: f/2,8, ISO 1250, +14 dB no aberto; f/4,4, ISO 2500, 19–21 dB no
-aproximado).]
+**Repetibilidade.** As frequências com ruído branco em C1319 e C1321, 21,744 e 21,616 Hz,
+diferem em 0,6 % (cerca de 1,7 Δ*f*) entre tomadas da mesma montagem; a frequência é estável
+dentro de cada tomada, mas não é idêntica entre tomadas.
 
-[PENDENTE: limiares do detector, tipo de detector e taxa de amostragem.]
+### 5.5.5 Validação física: redução digital × enquadramento aberto
+
+O enquadramento aproximado reduzido por *r* = 5,2 tem a mesma escala do aberto (0,248 contra
+0,256 mm/px). Para comparar os dois pela vibração, e não pela deriva, ambos foram filtrados por um
+passa-banda de 5 a 50 Hz (Butterworth de ordem 4, fase zero) antes da decomposição; os demais
+passos são os do pipeline (`app_final/validacao_fisica.py`; tabela em
+`docs/artigo/dados/validacao_fisica.csv`).
+
+| Iluminação | Caso | *f* (Hz) | SNR do pico (dB) | EVR filtrado (%) | Resíduo por coluna (mm) |
+|---|---|---|---|---|---|
+| sem luz | aberto, *r* = 1 (C1315) | 21,66 | 27,0 | 14,7 | 0,029 |
+| sem luz | aproximado, *r* = 5,2 (C1319) | 21,78 | 36,9 | 98,9 | 0,0078 |
+| luz média | aberto, *r* = 1 (C1316) | 7,73 (modo não identificado) | 8,5 | 2,8 | 0,025 |
+| luz média | aproximado, *r* = 5,2 (C1320) | 21,54 | 34,4 | 99,4 | 0,0027 |
+| luz alta | aberto, *r* = 1 (C1317) | 8,08 (modo não identificado) | 10,5 | 5,1 | 0,075 |
+| luz alta | aproximado, *r* = 5,2 (C1321) | 21,54 | 35,5 | 99,0 | 0,0085 |
+
+SNR do pico: razão entre a densidade espectral do 1º componente no pico e a sua mediana na banda
+de 5 a 50 Hz. Os valores do aproximado em *r* = 1 são praticamente iguais aos de *r* = 5,2 após a
+filtragem (frequência idêntica; SNR 34,6–37,1 dB).
+
+Na mesma escala, a redução digital previu uma medição limpa — o modo identificado nos três
+clipes aproximados reduzidos, com SNR de 34 a 37 dB e EVR de 99 % — que o enquadramento aberto
+real não reproduziu: sem luz, o aberto identificou o mesmo modo (21,66 contra 21,78 Hz, diferença
+compatível com a variação entre tomadas), mas com SNR 10 dB menor; com luz média e alta, não o
+identificou (pico em 7,7 e 8,1 Hz, SNR de 8 a 10 dB). O resíduo por coluna do aberto foi de 3,8 a
+9,4 vezes maior que o do aproximado reduzido. Sem o filtro, o pipeline também não identificou o
+modo em nenhum dos três clipes abertos em resolução cheia (EVR de 6 a 34 %, primeiro componente
+em 0,05–0,17 Hz). Reduzindo mais o próprio clipe aberto, o modo apareceu em C1317 a partir de
+*r* = 8 (21,62 Hz, EVR de 57 a 94 %), mas não em C1315 nem em C1316: em vídeo real ruidoso, a média
+de pixels pode ajudar, ao custo de resolução espacial. A redução por média de área remove ruído que uma câmera de fato com menos pixels por milímetro
+não remove, e é, portanto, otimista: os fatores válidos de 5.5.2 superestimam a redução tolerável
+para uma câmera real. As ressalvas são as de uma comparação entre tomadas: a amplitude de vibração
+pode ter diferido entre elas (sem luz, 0,023 mm RMS no aberto contra 0,106 mm no aproximado, no
+trecho comum) e a exposição automática também (Seção 4.3); por isso a comparação principal é a do
+resíduo por coluna em mm, que não depende da amplitude do modo. O MAC entre as formas dos dois
+enquadramentos no trecho comum (Fig. 7) foi de 0,997 sem luz, 0,49 com luz média e 0,98 com luz
+alta — neste último caso, mesmo sem o modo ter sido identificado no aberto. Nos clipes abertos com
+luz média e alta, o primeiro componente filtrado concentra-se perto do apoio esquerdo
+(*x* ≈ 110–160 mm; Fig. 7), o que indica detecções espúrias junto ao apoio, e não vibração da
+viga; sem luz, a forma do aberto cresce do apoio para o meio do vão como o primeiro modo
+(mediana de 0,0085 mm entre *x* = 85 e 115 mm contra 0,0236 mm entre 400 e 440 mm: razão 0,36,
+próxima de sen(π·100/840) = 0,37).
+
+[Limiares do detector, tipo de detector e taxa de amostragem: fora deste artigo.]
+
+### 5.5.6 Frequência do vídeo × FRF
+
+Nas tomadas abertas com ruído branco (C1315–C1317), a FRF no ponto de excitação deu
+*f₁* = 21,944, 21,972 e 21,952 Hz (pico interpolado; linhas de 0,125 Hz). Os clipes aproximados
+com a mesma configuração, gravados 10 a 20 minutos depois e sem registro de aquisição, deram pelo
+vídeo 21,744 Hz (C1319) e 21,616 Hz (C1321), e o aberto C1315, filtrado, 21,658 Hz na mesma
+tomada da FRF: o vídeo ficou de 0,9 a 1,6 % abaixo da FRF, enquanto a resolução espectral do vídeo
+é de 0,3 a 0,4 % (0,074 Hz) e a da FRF, de 0,6 %. O clipe senoidal C1322 deu 20,000 Hz para um
+sinal de excitação de 20 Hz, o que confirma a base de tempo do vídeo; a diferença em relação à FRF
+é, portanto, do estimador ou da tomada, não da taxa de quadros. Uma causa plausível, não
+verificada, é a queda da força de excitação perto da ressonância, que desloca o pico da resposta
+(vídeo) em relação ao da FRF. (Fonte: `docs/ensaios/frf_inventario.csv`; FRFs em
+`dados FRF acelerômetro (drive 2026-12-01)/`, fora do repositório.)
+
+A excitação senoidal "no primeiro modo" (20 Hz) ficou cerca de 2 Hz abaixo da ressonância da
+montagem; nesses clipes, o pico do vídeo é a frequência de excitação, não a natural.
+

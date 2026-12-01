@@ -119,3 +119,18 @@ parceiro:** frequência do shaker no dia 2 e fps efetivo da Basler.
 - **Ressalvas da comparação aberto × zoom** (D-072): tomadas diferentes; exposição automática
   diferente (sem luz: aberto f/2.8, ISO 1250, +14 dB; zoom f/4.4, ISO 2500, 19–21 dB; obturador
   1/120 s nos dois); só o trecho comum do vão é comparável.
+
+## Viga com defeito e registros de aquisição (2026-12-01)
+
+- Os clipes desta sessão são da **viga com defeito** (confirmado pelo usuário e pelas datas dos
+  arquivos UFF do PULSE: "viga com defeito/4k_120fps" = 06/07; "Viga sem defeito/4k_120fps" = 07/07
+  e 09/07). [PENDENTE: tipo, posição e profundidade do defeito.]
+- Registros de força/aceleração e FRFs (UFF) em `dados FRF acelerômetro (drive 2026-12-01)/` na raiz
+  do projeto; pareamento registro × clipe em [frf_inventario.csv](frf_inventario.csv)
+  (`app_final/inventario_uff.py`). O relógio do PULSE fica ~18 s defasado em relação ao da câmera.
+- "Pontual" nos cartões = só a cabeça de impedância no ponto de excitação (sem o acelerômetro
+  magnético). Clipes da viga sem registro de aquisição: C1293–C1297, C1307, C1308 e C1318–C1324.
+- f₁ pela FRF no ponto de excitação (ruído branco, só cabeça de impedância): 21,94–21,97 Hz
+  (C1315–C1317). Viga sem defeito na mesma configuração: 21,48–21,52 Hz (07/07 e 09/07) — 2 % abaixo,
+  o contrário do esperado de um dano: algo mudou entre as sessões.
+

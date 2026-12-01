@@ -2,12 +2,23 @@
 
 ## 4.1 Viga e excitação
 
-Uma mesma viga [PENDENTE: material, seção, vão *L*, massa, condição dos apoios] foi montada
-sobre dois apoios e excitada por um excitador eletrodinâmico (Brüel & Kjær, Type 4809) ligado
-à viga por uma haste. Um acelerômetro [PENDENTE: modelo, massa, posição] foi fixado sobre a
-viga como referência. [PENDENTE: sistema de aquisição, taxa de amostragem, formato dos dados.]
+Viga de aço biapoiada **com defeito** [PENDENTE: tipo, posição e profundidade do defeito], com vão
+de 840 mm entre os eixos dos apoios e seção retangular de 24 mm × 5,6 mm (5,6 mm na vertical, a altura vista pela câmera), excitada por um excitador
+eletrodinâmico (Brüel & Kjær Type 4809) ligado à viga por uma haste, com sinal senoidal em
+20 Hz ou ruído branco. Em parte dos clipes, um acelerômetro magnético foi fixado sob a viga a
+8 ou 17 polegadas do apoio direito da imagem ("Pos 8", "Pos 17"); ele acrescenta massa e altera
+a frequência, por isso as condições com e sem esse acelerômetro não são tratadas como
+repetições. Os clipes analisados neste trabalho não têm acelerômetro em cena.
+Força e aceleração foram adquiridas por um sistema Brüel & Kjær PULSE (cabeça de impedância no
+ponto de excitação; acelerômetro magnético nas posições 8 e 17), simultaneamente ao vídeo, a
+2048 amostras/s (registros de 8 s) e com FRF H1 de 0 a 800 Hz em linhas de 0,125 Hz, exportados em
+formato UFF. Cada registro foi associado ao clipe de vídeo pelo horário: o relógio do sistema de
+aquisição está cerca de 18 s defasado em relação ao da câmera, de forma constante
+(`app_final/inventario_uff.py`; `docs/ensaios/frf_inventario.csv`). Os clipes aproximados
+analisados aqui (C1319–C1324) não têm registro de aquisição correspondente; os abertos C1315–C1317
+têm FRF no ponto de excitação na mesma tomada.
 
-## 4.2 Ensaio com câmera industrial (dia 2)
+## 4.2 Ensaio com câmera industrial (dia 2) — material de apoio, fora do artigo do congresso
 
 Câmera Basler acA640-750uc, resolução 672×512 px, taxa nominal de 440 quadros/s, exposição de
 1876 µs. Seis posições de câmera: três distâncias à viga (155, 215 e 290 cm) × dois
@@ -28,10 +39,10 @@ cada clipe:
 
 | Fator | Níveis |
 |---|---|
-| Excitação | senoidal em 20 Hz (1º modo); ruído branco; "pontual" [PENDENTE: definição] |
+| Excitação | senoidal em 20 Hz; ruído branco; "pontual" (não usada aqui) |
 | Iluminação (refletor LED) | sem; média; alta |
 | Enquadramento | aberto (vão inteiro); aproximado (zoom) |
-| Posição | "Pos 8"; "Pos 17"; não indicada [PENDENTE: significado] |
+| Acelerômetro magnético | "Pos 8" e "Pos 17" (polegadas a partir do apoio direito da imagem); ausente |
 
 Foram registrados 38 clipes de 3 a 93 s (lista em `docs/ensaios/2026-07-06_sony_ficha.md`).
 
@@ -42,3 +53,17 @@ f/4,4–7,3 com ganho nulo com luz; no aproximado, ganho variando entre 17 e 21 
 clipes sem luz e exposição variando entre 1/205 e 1/356 s durante os clipes com luz alta; nos
 demais, exposição de 1/120 s, igual ao período de quadro. [PENDENTE: estabilização de imagem,
 foco e distância focal — formulário enviado ao responsável pela filmagem.]
+
+**Enquadramentos.** O enquadramento aberto mostra quase o vão inteiro (escala de 0,256 mm/px
+pela altura da viga); o aproximado, obtido por zoom óptico com a câmera no mesmo lugar, mostra
+cerca de 183 mm em torno do meio do vão (0,0476 mm/px), isto é, 5,1 a 5,3 vezes mais pixels por
+milímetro. Que o zoom é óptico, e não digital, foi verificado pela correlação espacial do ruído
+temporal num fundo estático: 0,42–0,44 a 1 px e nula a partir de 2 px nos dois enquadramentos,
+enquanto uma ampliação digital de 5 vezes estenderia a correlação a cerca de 5 px (D-074). Em
+todos os clipes, o meio do vão está no centro horizontal da imagem.
+
+**Clipes analisados.** Aproximado: C1322, C1323 e C1324 (seno 20 Hz) e C1319, C1320 e C1321
+(ruído branco), sem luz, com luz média e com luz alta. Aberto: C1315, C1316 e C1317 (ruído
+branco, mesmas três iluminações), que formam com C1319–C1321 os pares da validação física.
+Clipes com acelerômetro e cabo sobre a viga no meio do vão (C1301–C1303) foram excluídos.
+

@@ -20,25 +20,36 @@ iluminação, que governa o contraste da borda e o ruído da imagem. Na maior pa
 esses parâmetros são fixados por tentativa e erro, e o seu efeito sobre o erro final raramente
 é quantificado de forma sistemática.
 
-**Lacuna.** Falta uma análise de sensibilidade que quantifique, num mesmo arranjo experimental
-e com referências independentes (acelerômetro e modelo teórico), como os parâmetros de
-processamento e as condições de iluminação afetam o erro das grandezas modais estimadas por
-vídeo. A iluminação, em particular, é um fator pouco explorado e de grande importância
-prática, pois varia em qualquer aplicação fora do laboratório e interage com o controle
-automático de exposição das câmeras comuns.
+A iluminação e a relação pixel-milímetro atuam na mesma cadeia causal: a primeira define o
+contraste da borda e, com exposição automática, o ganho e o ruído do sensor; a segunda define
+quantos pixels o deslocamento ocupa na imagem. Juntas, fixam a relação sinal-ruído da borda e
+a incerteza da posição subpixel, que se propagam às séries de deslocamento e aos parâmetros
+modais. Em campo, a relação pixel-milímetro é uma escolha de projeto da inspeção: enquadrar a
+estrutura inteira é rápido, aproximar com zoom ganha resolução ao custo de várias tomadas.
+
+**Lacuna.** Falta quantificar, num mesmo arranjo experimental, quanta resolução é de fato
+necessária para estimar a frequência e a forma modal por vídeo, e com que métricas isso deve
+ser julgado. A literatura costuma reportar o MAC e formas suavizadas, que são pouco sensíveis
+a diferenças locais — justamente as que interessam à detecção e à localização de dano. Também
+é pouco discutido se a redução digital da resolução, prática comum para simular câmeras
+piores, reproduz o que se obtém filmando de fato com menos pixels por milímetro.
 
 **Objetivos.**
-1. Desenvolver um método de medição da vibração transversal de vigas por vídeo, com detecção
-   de borda sub-pixel e extração modal por decomposição em valores singulares.
-2. Verificar o método com dados sintéticos de resposta conhecida.
-3. Quantificar a sensibilidade do erro da frequência fundamental e da forma modal à resolução
-   da imagem, aos limiares do detector de borda e à iluminação.
-   [PENDENTE: demais fatores a confirmar — taxa de amostragem, tipo de detector, enquadramento.]
+1. Descrever e verificar um método de medição da vibração transversal de vigas por vídeo,
+   com detecção de borda subpixel e extração modal por decomposição em valores singulares.
+2. Quantificar a sensibilidade da frequência fundamental e da forma do primeiro modo à
+   resolução espacial, reduzida digitalmente por fatores de 1 a 96, com métricas sem
+   suavização (diferença ponto a ponto, ruído entre metades do registro, ruído de curvatura).
+3. Verificar a redução digital contra uma redução física da resolução (zoom óptico), na mesma
+   excitação e iluminação.
+4. Avaliar o efeito da iluminação, sob exposição automática, em cada resolução.
 
-**Contribuições** [PENDENTE: confirmar ao final]: (i) um método aberto e verificado, com
-custo computacional baixo o bastante para varreduras paramétricas; (ii) uma análise de
-sensibilidade global com a iluminação como fator; (iii) a comparação entre uma câmera
-industrial de obturador global e uma câmera de vídeo 4K de uso geral na mesma viga.
+**Contribuições:** (i) faixas de resolução — expressas em fator de redução e em amplitude da
+vibração em pixels — em que frequência, forma e curvatura do primeiro modo se mantêm;
+(ii) a demonstração de que o MAC e a suavização da forma escondem diferenças locais de dezenas
+de por cento; (iii) uma comparação entre redução digital e física da resolução que mostra os
+limites da primeira; (iv) um método aberto, verificado e rastreável (cada execução registra
+parâmetros, versão do código e metadados da câmera).
 
 O restante do texto está organizado assim: a Seção 2 resume a fundamentação teórica; a Seção 3
 descreve o método; a Seção 4, os ensaios; a Seção 5 apresenta os resultados; a Seção 6 discute

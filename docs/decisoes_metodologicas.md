@@ -163,3 +163,14 @@ bancada de trabalho, fora do repositório (`claude_workspace/decisions/registro_
   erro < 0,25 px originais com r = 4 (`tests/test_resolucao.py`).
 - **Efeito no caso de referência:** nenhum (r = 1; regressão passa).
 
+## DM-012 — Passa-banda apenas na validação física
+- **Data:** 2026-12-01 · **Quem:** Claude (autônoma) · **Revisar:** sim (banda)
+- **Decisão:** na comparação aberto × aproximado reduzido (`app_final/validacao_fisica.py`), as
+  matrizes dos dois enquadramentos passam pelo mesmo passa-banda Butterworth de ordem 4, fase
+  zero (`sosfiltfilt`), de 5 a 50 Hz, depois da remoção de tendência linear e antes da SVD. O
+  pipeline (`ler_vibracoes`) **não** filtra; a varredura de resolução também não.
+- **Por quê:** em C1315 (aberto, sem luz) e C1320 o 1º componente sem filtro é uma deriva lenta
+  (0,03–0,05 Hz); sem filtrar, a validação compararia a deriva, não o modo. Banda em torno de
+  f₁ ≈ 21,7 Hz, abaixo de Nyquist (59,9 Hz) e acima da deriva.
+- **Efeito:** só nos números da Seção 5.5.5 do artigo.
+

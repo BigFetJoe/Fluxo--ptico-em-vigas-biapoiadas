@@ -134,7 +134,7 @@ coluna), o gradiente é calculado em inteiros de 16 bits (exato para imagens de 
 série temporal é montada uma única vez como matriz densa. O tempo de processamento é medido
 por etapa (`app_final/benchmark.py`, mediana de três execuções).
 
-## 3.10 Rastreabilidade de cada processamento
+## 3.11 Rastreabilidade de cada processamento
 
 Cada processamento grava, junto dos resultados, um arquivo `metadados.json` com os parâmetros
 pedidos e os efetivamente usados (taxa de quadros e sua fonte, região de interesse, fator de

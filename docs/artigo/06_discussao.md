@@ -35,28 +35,64 @@ passo de 2 px, pontos adjacentes da forma modal não são independentes (resolu�
 efetiva ≈ 5 px), o que afeta graus de liberdade e a interpretação do MAC.
 
 **Métrica de forma.** O *R²* do ajuste com quatro parâmetros livres é otimista (0,9999 no caso
-de referência); o MAC com a geometria real é a comparação adequada.
+de referência), e o MAC, como mostrado adiante, também discrimina pouco.
 
-**Resolução: margem ampla e o que a limita.** [EM REVISÃO: ver o aviso da Seção 5.5.] No enquadramento aproximado, a frequência e a forma
-se mantiveram até uma redução de 32 vezes (Seção 5.5.2), com a vibração ocupando de 0,16 a
-0,31 px da imagem analisada. Para a identificação do primeiro modo, portanto, a amplitude em
-pixels pode ficar bem abaixo de 1 px, desde que a borda seja detectada em muitas colunas e
-quadros: o que limitou a medição foi a geometria da imagem — a viga com 1 a 2,4 px de altura,
-menor que o núcleo de suavização, e a ROI com poucas linhas —, não a amplitude. Em termos
-práticos, o enquadramento aproximado tinha cerca de 30 vezes mais resolução do que o necessário
-para *f₁* e a forma no trecho filmado. A amplitude em milímetros é mais sensível (variação de até
-20 % em *r* = 32) e deve guiar a escolha da resolução quando a escala da forma importa.
-[PENDENTE: confirmar com a ROI mais alta e com o enquadramento aberto.]
+**Quanta resolução é necessária.** No trecho central da viga, a frequência do primeiro modo
+resistiu a qualquer redução testada (até 96 vezes), e a forma se manteve dentro de 5 % do pico
+até 16 vezes, com a vibração ocupando de 0,35 a 0,63 px da imagem analisada (Seção 5.5.2).
+Frequência e forma não precisam, portanto, de amplitudes de vários pixels: a decomposição combina
+milhares de quadros e dezenas de colunas, e o erro de uma posição isolada (0,03–0,08 px numa
+borda borrada, Seção 5.1) se reduz na média. Esses fatores, porém, valem para a redução
+digital, que é otimista (próximo parágrafo), e para o trecho central, onde a amplitude é máxima.
 
-**A redução digital é otimista quanto ao ruído.** A média de área reduz o ruído do sensor por
-pixel; por isso o EVR subiu ao reduzir a imagem (Seção 5.5.3). Uma câmera de resolução menor com
-pixels maiores também integra mais luz, mas uma câmera com o mesmo tamanho de pixel e menos
-pixels, não. O resultado vale como limite superior de desempenho para a resolução simulada, e a
-comparação com o enquadramento aberto, que tem de fato menos pixels por milímetro, é a
-verificação necessária.
+**A redução digital é otimista.** Na mesma escala, o enquadramento aberto teve resíduo por coluna
+3,8 a 9,4 vezes maior que o aproximado reduzido digitalmente e, em duas das três tomadas, não
+identificou o modo que a redução digital recuperou com folga (Seção 5.5.5). A média de
+área de *r* × *r* pixels reduz o ruído do sensor por pixel, o que uma câmera com pixels pequenos e
+pouca luz não faz; além disso, a redução parte de uma imagem já formada pela óptica e comprimida
+em 4K. Simular câmeras piores por redução digital — prática comum — subestima o ruído; os
+fatores válidos deste trabalho são limites superiores para uma câmera real, e a validação física
+é indispensável para traduzi-los em especificação de equipamento.
 
-**MAC contra a forma teórica no trecho aproximado.** O campo do zoom cobre cerca de 180 mm em
-torno do meio do vão, onde sen(π*x*/*L*) varia pouco. O MAC teórico discrimina pouco ali: no
-clipe C1320, cujo primeiro componente é uma deriva lenta e não o modo (Seção 5.5.4), ele foi de
-0,997. Por isso a comparação entre fatores usa o MAC contra a forma em *r* = 1, nas mesmas
-posições físicas.
+**Métricas que escondem diferenças locais.** O MAC acima de 0,9 é o critério usual de concordância
+de formas, mas aqui ele ficou acima de 0,98 com diferenças RMS de até 24 % do pico e acima de 0,92
+com diferenças de 55 % (Seção 5.5.2). A suavização por Savitzky-Golay com janela fixa em número
+de colunas agrava o problema, porque a janela cresce em milímetros com a redução: 4,9 mm em
+resolução cheia e 155 mm — 85 % do campo — com redução de 32 vezes. Para o monitoramento de
+integridade estrutural, em que o dano altera a forma e sobretudo a curvatura localmente, as
+formas devem ser comparadas sem suavização e por métricas ponto a ponto; o MAC pode
+acompanhá-las, mas não substituí-las.
+
+**Implicações para a detecção de dano.** A frequência e o MAC do primeiro modo são indicadores
+globais, pouco sensíveis a dano local, e são justamente os mais robustos à resolução. A
+curvatura, usada para localizar dano, não foi mensurável no trecho central em nenhuma resolução
+(Seção 5.5.2): o ruído de curvatura ficou acima da curvatura do próprio modo. Que a resolução
+"suficiente" para frequência e forma não garante a detecção de dano é a principal ressalva deste
+trabalho para a aplicação em SHM. A verificação direta — implantar uma anomalia local conhecida
+nas imagens e medir, por resolução, se ela é detectada — fica como trabalho futuro.
+
+**Referência sem valor verdadeiro.** Cada resolução foi comparada com o próprio clipe em
+resolução cheia, que também tem ruído e, nos clipes sem luz, detecções espúrias de borda (Seção
+5.5.4). As diferenças medidas são, portanto, entre medições, não erros absolutos. Referências
+absolutas — acelerômetro sincronizado, ou um vídeo sintético com deslocamento conhecido — não
+estavam disponíveis para este conjunto de dados.
+
+**Deriva e filtragem.** Em dois clipes, o primeiro componente da decomposição foi uma deriva lenta,
+não o modo. O pipeline remove só a tendência linear; um passa-alta antes da decomposição, como o
+usado na validação física, resolveria esses casos, mas mudaria o método e foi deixado para uma
+próxima versão, com registro próprio. A origem da deriva não foi determinada.
+
+**Frequência medida × modelo e × FRF.** A FRF no ponto de excitação, medida na mesma
+montagem, deu *f₁* ≈ 21,95 Hz, e o vídeo, 21,6–21,7 Hz (0,9–1,6 % abaixo; Seção 5.5.6). Uma viga de
+Euler-Bernoulli de aço com as dimensões nominais e apoios ideais daria ≈ 18,2 Hz: a diferença de
+cerca de 20 % é do modelo (apoios não ideais, rigidez da haste do excitador, defeito), não da
+medição por vídeo, e por isso o modelo analítico não é usado como referência de frequência. No
+trecho aproximado, o MAC contra sen(π*x*/*L*) também não discrimina: foi de 0,997 até para a
+deriva de C1320.
+
+**Viga com defeito e comparação com a viga íntegra.** Os vídeos analisados são da viga com
+defeito. Há registros da viga íntegra em outros dias (07/07 e 09/07), mas, pela FRF no ponto de
+excitação na mesma configuração, a íntegra teve *f₁* de 21,48–21,52 Hz, cerca de 2 % **abaixo** da
+viga com defeito, ao contrário do que o dano produziria. Entre as sessões mudou algo — montagem dos
+apoios ou da haste, temperatura, aperto — de efeito maior que o do defeito. Uma comparação entre
+viga íntegra e com defeito exige controlar essas condições e não foi feita aqui.
