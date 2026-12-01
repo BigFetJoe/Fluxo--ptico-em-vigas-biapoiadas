@@ -105,7 +105,10 @@ def tabela(linhas):
     celulas = [[c.strip() for c in l.strip().strip('|').split('|')] for l in linhas
                if not re.fullmatch(r'\|?[\s:|-]+\|?', l.strip())]
     ncol = len(celulas[0])
-    peso = [max(6, max(len(r[j]) for r in celulas)) for j in range(ncol)]
+    # largura ∝ maior célula do corpo (que não deve quebrar) ou maior PALAVRA do cabeçalho
+    # (o cabeçalho pode quebrar entre palavras), + folga das margens da célula
+    peso = [max(max(len(r[j]) for r in celulas[1:]), max(len(w) for w in celulas[0][j].split())) + 5
+            for j in range(ncol)]
     larg = [int(LARGURA_TWIPS * p / sum(peso)) for p in peso]
     xml = ['<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:jc w:val="center"/><w:tblBorders>'
            '<w:top w:val="single" w:sz="8" w:space="0" w:color="000000"/>'
