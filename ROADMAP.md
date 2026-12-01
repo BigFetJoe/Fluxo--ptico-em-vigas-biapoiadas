@@ -7,7 +7,7 @@ sensibilidade.
 
 Prioridades atuais: **(1) velocidade**, **(2) mais parâmetros na interface**, (3) design.
 
-Legenda: ✅ feito · 🔜 próximo · ⬜ planejado
+Legenda: ✅ feito · 🟡 parcial (começado; o próprio item diz o que falta) · 🔜 próximo / em andamento · ⬜ planejado
 
 ---
 
@@ -17,7 +17,7 @@ Legenda: ✅ feito · 🔜 próximo · ⬜ planejado
 - ✅ `.gitignore`, `requirements.txt`, teste de fumaça headless funcionando
 - ✅ README, ROADMAP, documentação de arquitetura e de rigor metodológico
 
-## Fase 1 — Base para mudar o código com segurança 🔜
+## Fase 1 — Base para mudar o código com segurança 🟡
 
 Antes de otimizar, é preciso garantir que a otimização **não muda os resultados**.
 
@@ -113,20 +113,22 @@ Pendente:
 
 Meta (< 3 s no caso de referência) **atingida**.
 
-## Fase 3 — Parâmetros na interface ⬜
+## Fase 3 — Parâmetros na interface 🔜
 
 Correções pré-MVP trazidas pelos vídeos novos (2026-11-28, ensaio Sony de 06/07):
 
-- ⬜ **Ler o fps real dos metadados** quando houver XML da Sony (`inventario_videos.ler_xml_sony`)
-  e mostrar na interface a fonte do fps; avisar quando o fps do contêiner divergir.
+- ✅ **Ler o fps real dos metadados** (2026-12-01): com o campo FPS vazio, usa o `captureFps` do
+  XML da Sony (`fonte_fps = 'XML da câmera'`); avisos quando o fps usado diverge do arquivo ou do
+  XML (aparecem no resumo final da interface e no `metadados.json`).
 - ✅ **Blur e Sobel em ponto flutuante** (2026-11-30, DM-010): o blur em uint8 arredondava a imagem
   suavizada e o erro subpixel crescia com a largura da borda em px (até 0,25–0,34 px com borrão
   σ = 3 px), o que contaminaria a análise de resolução. Agora 0,03–0,08 px; referência regravada.
 - ⬜ **Decodificação 4K é o novo gargalo** (22,7 ms/frame contra ~0,2 ms da Basler): avaliar
   decodificação por hardware (`CAP_PROP_HW_ACCELERATION`), ler com FFmpeg já recortando a ROI
   (`-vf crop`) e em escala de cinza, e paralelizar por vídeo.
-- ⬜ **Aviso de aliasing** na interface: dado o fps e a faixa de frequências esperada, indicar
-  onde os modos acima do Nyquist vão aparecer dobrados.
+- ✅ **Aviso de aliasing** (2026-12-01): `sma.prever_aliasing` — supondo viga biapoiada, onde os
+  modos 2 e 3 (n²·f₁) aparecem dobrados; vai para `resultado['aliasing']` e para os avisos do
+  resumo final. Falta: permitir informar a faixa de frequências esperada (hoje parte de f₁ medida).
 - ⬜ **Inventário automático** de uma pasta de vídeos (já existe `inventario_videos.py`, agora
   com leitura dos metadados por quadro via ExifTool) como primeira etapa da análise em lote.
 - ⬜ **Exposição por quadro como dado de entrada:** usar o tempo de exposição de cada quadro
@@ -153,7 +155,7 @@ Correções pré-MVP trazidas pelos vídeos novos (2026-11-28, ensaio Sony de 06
   `rodar_varredura_sony.sh`.
 - ⬜ Escolha da pasta de saída (hoje fixa em `./frames_saida`).
 - ⬜ Salvar e carregar **presets** de parâmetros (JSON).
-- ⬜ `metadados.json` por execução: parâmetros, fps e sua fonte, escala, hash do commit,
+- ✅ `metadados.json` por execução (2026-12-01): parâmetros, fps e sua fonte, escala, hash do commit,
   versões das bibliotecas, tempo de processamento.
 - ⬜ Separar a lógica da GUI: uma CLI (`python -m app_final.cli video.mp4 --params p.json`)
   que a GUI e a varredura reutilizam.
@@ -280,7 +282,7 @@ está em [docs/rigor_metodologico.md](docs/rigor_metodologico.md) (§ entre par�
   dois (batida na bancada, LED ligado a um canal do sistema de aquisição) · *Fase 4*
 
 ### Reprodutibilidade
-- ⬜ `metadados.json` por execução (parâmetros, fps, escala, commit, versões, tempo) (§6) · *Fase 3*
+- ✅ `metadados.json` por execução (parâmetros, fps, escala, commit, versões, tempo) (§6) · *Fase 3* — feito 2026-12-01
 - ⬜ Versões fixadas, tag do commit do artigo, script único das figuras, dados com DOI (§6) · *Fase 5*
 
 ## Fase 5 — Artigo ⬜

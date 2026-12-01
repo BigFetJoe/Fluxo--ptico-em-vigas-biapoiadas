@@ -444,3 +444,32 @@ def diagnosticar_cintilacao(brilho_medio: np.ndarray, fs_hz: float, freq_rede_hz
         'suspeita': bool(snr_db > 10.0),
         'testavel': True,
     }
+
+
+def prever_aliasing(f1_hz: float, fs_hz: float, modos=(2, 3)) -> dict:
+    """
+    Onde os modos superiores de uma viga biapoiada (f_n = n²·f₁) apareceriam no espectro
+    amostrado a fs_hz, supondo que f1_hz seja o 1º modo. Com excitação senoidal só o modo
+    excitado responde; com ruído branco ou impacto, os modos acima do Nyquist aparecem dobrados
+    e podem ser confundidos com picos reais.
+
+    Retorna {'nyquist_hz', 'f1_perto_do_nyquist', 'modos': [{n, f_hz, aparente_hz, dobrado}],
+    'aviso'} — 'aviso' é None quando nada dobra.
+    """
+    nyq = fs_hz / 2.0
+    lista = []
+    for n in modos:
+        fn = n * n * f1_hz
+        lista.append({'n': n, 'f_hz': fn, 'aparente_hz': frequencia_aparente(fn, fs_hz),
+                      'dobrado': fn > nyq})
+    dobrados = [m for m in lista if m['dobrado']]
+    perto = f1_hz > 0.8 * nyq
+    partes = []
+    if perto:
+        partes.append(f"a frequência medida ({f1_hz:.2f} Hz) está perto do Nyquist ({nyq:.2f} Hz)")
+    if dobrados:
+        partes.append("se a viga for biapoiada, " + "; ".join(
+            f"o modo {m['n']} (~{m['f_hz']:.0f} Hz) apareceria em ~{m['aparente_hz']:.1f} Hz"
+            for m in dobrados) + " (picos falsos sob ruído branco ou impacto)")
+    return {'nyquist_hz': nyq, 'f1_perto_do_nyquist': perto, 'modos': lista,
+            'aviso': ("Aliasing: " + "; ".join(partes) + ".") if partes else None}

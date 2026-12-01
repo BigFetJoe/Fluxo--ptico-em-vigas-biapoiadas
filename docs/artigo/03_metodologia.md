@@ -133,3 +133,15 @@ A detecção é vetorizada por coluna (máscara de máximos locais e primeira oc
 coluna), o gradiente é calculado em inteiros de 16 bits (exato para imagens de 8 bits) e a
 série temporal é montada uma única vez como matriz densa. O tempo de processamento é medido
 por etapa (`app_final/benchmark.py`, mediana de três execuções).
+
+## 3.10 Rastreabilidade de cada processamento
+
+Cada processamento grava, junto dos resultados, um arquivo `metadados.json` com os parâmetros
+pedidos e os efetivamente usados (taxa de quadros e sua fonte, região de interesse, fator de
+escala, detector e seus limiares, fator de redução), os resultados escalares, os avisos, os
+tempos por etapa, as versões das bibliotecas e o identificador do commit do código, com a
+indicação de alterações não registradas. A taxa de quadros é tomada, nesta ordem, do valor
+informado pelo usuário, dos metadados da câmera (captura) ou do contêiner do vídeo, e
+divergências entre essas fontes são registradas como avisos. Também é registrado onde os modos
+superiores de uma viga biapoiada (*f_n* = *n*² *f*₁) apareceriam dobrados no espectro quando
+excedem a frequência de Nyquist.

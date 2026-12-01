@@ -288,6 +288,69 @@ def para_pixels_originais(xs, ys, fx, fy):
     return (xs + 0.5) * fx - 0.5, (ys + 0.5) * fy - 0.5
 
 
+def _para_json(v):
+    """Converte valores do resultado para JSON; arrays grandes viram só a forma (shape)."""
+    if isinstance(v, dict):
+        return {str(k): _para_json(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_para_json(x) for x in v]
+    if isinstance(v, np.ndarray):
+        return v.tolist() if v.size <= 64 else {'array_shape': list(v.shape)}
+    if isinstance(v, (np.floating,)):
+        return float(v)
+    if isinstance(v, (np.integer,)):
+        return int(v)
+    if isinstance(v, (np.bool_,)):
+        return bool(v)
+    return v
+
+
+def _versoes_e_commit():
+    import platform, subprocess, sys
+    import scipy
+    import pandas
+    try:
+        commit = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"],
+                                         cwd=os.path.dirname(os.path.abspath(__file__)),
+                                         stderr=subprocess.DEVNULL, text=True).strip()
+        sujo = bool(subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=no"],
+                                            cwd=os.path.dirname(os.path.abspath(__file__)),
+                                            stderr=subprocess.DEVNULL, text=True).strip())
+    except Exception:
+        commit, sujo = None, None
+    return {
+        'commit': commit,
+        'codigo_com_alteracoes_nao_commitadas': sujo,
+        'python': platform.python_version(),
+        'opencv': cv2.__version__, 'numpy': np.__version__,
+        'scipy': scipy.__version__, 'pandas': pandas.__version__,
+        'maquina': platform.node(), 'sistema': platform.platform(),
+    }
+
+
+def gravar_metadados(resultado, pasta_saida, parametros):
+    """
+    Grava metadados.json na pasta de saída: parâmetros pedidos, parâmetros efetivos (fps e sua
+    fonte, escala, detector, redução), resultados escalares, avisos/erros, tempos, versões das
+    bibliotecas e commit do código. Serve para reproduzir e auditar cada execução (rigor §6).
+    Arrays grandes (matriz, forma) não entram — estão nos CSV/XLSX.
+    """
+    import json, datetime
+    omitir = {'matriz_deslocamentos', 'forma_modal_mm', 'forma_bruta_mm', 'forma_posicao_x_px',
+              'matriz_posicao_x_px'}
+    dados = {
+        'formato': 'metadados-execucao/1',
+        'gerado_em': datetime.datetime.now().isoformat(timespec='seconds'),
+        'parametros_pedidos': _para_json(parametros),
+        'resultado': _para_json({k: v for k, v in resultado.items() if k not in omitir}),
+        'ambiente': _versoes_e_commit(),
+    }
+    caminho = os.path.join(pasta_saida, "metadados.json")
+    with open(caminho, "w", encoding="utf-8") as f:
+        json.dump(dados, f, ensure_ascii=False, indent=2)
+    return caminho
+
+
 def _status_padrao(msg):
     print(msg)
 
@@ -357,15 +420,31 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
         raise IOError(f"Não foi possível abrir o vídeo: {caminho_video}")
 
     fps_conteiner = cap.get(cv2.CAP_PROP_FPS)
+    avisos_iniciais = []
+    # FPS real de captura gravado pela câmera (XML da Sony ao lado do vídeo), se houver
+    try:
+        import inventario_videos as iv
+        fps_xml = iv.ler_xml_sony(caminho_video).get('xml_fps_captura')
+    except Exception:
+        fps_xml = None
     if fps_video > 0:  # entrada manual da UI
         fps = fps_video
         fonte_fps = "manual"
+        if fps_xml and abs(fps - fps_xml) / fps_xml > 0.005:
+            avisos_iniciais.append(
+                f"FPS informado ({fps:g}) difere do registrado pela câmera no XML ({fps_xml:g}).")
+    elif fps_xml:
+        fps = fps_xml
+        fonte_fps = "XML da câmera"
     else:
         fps = fps_conteiner
         fonte_fps = "contêiner"
         if fps <= 0:
             fps = 30.0  # Fallback
             fonte_fps = "padrão (30)"
+    if fonte_fps != "contêiner" and fps_conteiner > 0 and abs(fps - fps_conteiner) / fps > 0.005:
+        avisos_iniciais.append(
+            f"O arquivo declara {fps_conteiner:g} fps, mas foi usado {fps:g} fps ({fonte_fps}).")
 
     # Quantos frames iniciais descartar (corte dos primeiros segundos)
     frame_inicial = 0
@@ -463,6 +542,7 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
         'fps': float(fps),
         'fonte_fps': fonte_fps,
         'fps_conteiner': float(fps_conteiner),
+        'fps_xml_camera': float(fps_xml) if fps_xml else None,
         'taxa_extracao': int(taxa_extracao),
         'segundos_iniciais': float(segundos_iniciais or 0.0),
         'roi': dict(ROI_dict) if ROI_dict else None,
@@ -493,7 +573,8 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
         'matriz_deslocamentos': None,
         'tempos_s': tempos,
         'erros': erros,
-        'avisos': [],
+        'avisos': list(avisos_iniciais),
+        'aliasing': None,
     }
 
     # Diagnóstico de cintilação (DM-008): brilho médio amostrado à taxa efetiva fps/taxa
@@ -561,6 +642,11 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
         resultado['fs_efetiva_hz'] = info_fft.get('fs_efetiva_hz')
         resultado['delta_f_hz'] = info_fft.get('delta_f_hz')
         resultado['freq_hz_metodo_antigo'] = info_fft.get('freq_hz_metodo_antigo')
+        if resultado['freq_hz'] and resultado['fs_efetiva_hz']:
+            alias = sma.prever_aliasing(resultado['freq_hz'], resultado['fs_efetiva_hz'])
+            resultado['aliasing'] = alias
+            if alias['aviso']:
+                resultado['avisos'].append(alias['aviso'])
     except Exception as e:
         erros.append(f"Frequência natural (FFT): {e}")
     tempos['fft'] = time.perf_counter() - t0
@@ -589,6 +675,16 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
     tempos['forma_modal'] = time.perf_counter() - t0
 
     tempos['total'] = time.perf_counter() - t_total
+
+    try:
+        resultado['metadados_arquivo'] = gravar_metadados(resultado, pasta_saida, {
+            'taxa_extracao': taxa_extracao, 'fps_video_informado': fps_video, 'ROI_dict': ROI_dict,
+            'escala_dict': escala_dict, 'segundos_iniciais': segundos_iniciais, 'geometria': geometria,
+            'freq_rede_hz': freq_rede_hz, 'intervalo_visualizacao': intervalo_visualizacao,
+            'salvar_csv_longo': salvar_csv_longo, 'detector': params_detector,
+            'fator_reducao': fator_reducao})
+    except Exception as e:
+        erros.append(f"metadados.json: {e}")
 
     for aviso in resultado['avisos']:
         print(f"AVISO: {aviso}")

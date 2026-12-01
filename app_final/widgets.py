@@ -184,7 +184,7 @@ def entrada_ROI(raiz, entry_video, cb_preview):
     return tem_ROI, (entry_x1, entry_x2), (entry_y1, entry_y2)
 
 def fps_video_entry(roottk):
-    frame_fps = tk.LabelFrame(roottk, text="FPS do vídeo (vazio = auto):", padx=8, pady=8)
+    frame_fps = tk.LabelFrame(roottk, text="FPS (vazio = XML da câmera ou arquivo):", padx=8, pady=8)
     frame_fps.grid(row=3, column=0, padx=10, pady=5, sticky='w')
     
     entry_fps = tk.Entry(frame_fps, width=10)
