@@ -124,7 +124,8 @@ parceiro:** frequência do shaker no dia 2 e fps efetivo da Basler.
 
 - Os clipes desta sessão são da **viga com defeito** (confirmado pelo usuário e pelas datas dos
   arquivos UFF do PULSE: "viga com defeito/4k_120fps" = 06/07; "Viga sem defeito/4k_120fps" = 07/07
-  e 09/07). [PENDENTE: tipo, posição e profundidade do defeito.]
+  e 09/07). Defeito: entalhe transversal de 2 mm de profundidade, atravessando a largura,
+  no meio do vão (x = 420 mm) — dentro do campo do enquadramento aproximado (usuário, 2026-12-01).
 - Registros de força/aceleração e FRFs (UFF) em `dados FRF acelerômetro (drive 2026-12-01)/` na raiz
   do projeto; pareamento registro × clipe em [frf_inventario.csv](frf_inventario.csv)
   (`app_final/inventario_uff.py`). O relógio do PULSE fica ~18 s defasado em relação ao da câmera.
