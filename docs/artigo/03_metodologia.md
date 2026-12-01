@@ -97,7 +97,27 @@ pico com relação sinal-ruído acima de 10 dB gera um aviso. Quando a frequênc
 abaixo de max(1 Hz, 5Δ*f*), o teste é declarado não aplicável, pois a cintilação não se
 distingue de deriva lenta de brilho (DM-008).
 
-## 3.8 Verificação da implementação
+## 3.8 Redução digital de resolução
+
+Para estudar o efeito da resolução espacial, cada quadro é processado também em resoluções
+menores, obtidas digitalmente: a ROI recortada é reamostrada por um fator *r* ≥ 1 com média de
+área (`cv2.INTER_AREA`), o que equivale a somar a luz de blocos de *r* × *r* pixels, e mantida
+em 8 bits. Suavização, gradiente e passo entre colunas são os mesmos, em pixels da imagem
+reduzida, como numa câmera de menor resolução processada pelo mesmo programa. As posições
+detectadas são levadas de volta às coordenadas originais, *x* = (*x_r* + 0,5)·*r* − 0,5, e a
+escala é calibrada sempre na resolução original, de modo que o erro de calibração não se
+mistura ao efeito estudado (DM-011). A grandeza que governa a qualidade da medição é a
+amplitude da vibração em pixels da imagem analisada, *A/r*, comparada à precisão do detector;
+por isso os resultados são apresentados em função de *r* e dessa amplitude.
+
+A redução digital não reproduz a óptica, a compressão nem o ruído de um sensor de baixa
+resolução — a média de área reduz o ruído por pixel. Como validação física, usam-se os clipes
+gravados com zoom óptico (≈ 5,1–5,3 × mais pixels por milímetro que o enquadramento aberto):
+o clipe com zoom reduzido por esse fator é comparado ao clipe aberto na mesma condição de
+excitação e iluminação [PENDENTE: resultado; ressalvas: tomadas diferentes e exposição
+automática diferente entre os enquadramentos].
+
+## 3.9 Verificação da implementação
 
 A implementação é verificada em três níveis: (i) testes unitários com imagens sintéticas de
 borda em posição sub-pixel conhecida e com sinais modais sintéticos de frequência, forma e
@@ -107,7 +127,7 @@ compara frequência, EVR, *R²*, forma modal e estatísticas da matriz com valor
 original. Toda mudança de método que altera resultados é registrada como DM-NNN e acompanhada
 da regravação justificada dos valores de referência.
 
-## 3.9 Custo computacional
+## 3.10 Custo computacional
 
 A detecção é vetorizada por coluna (máscara de máximos locais e primeira ocorrência por
 coluna), o gradiente é calculado em inteiros de 16 bits (exato para imagens de 8 bits) e a

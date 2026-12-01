@@ -119,6 +119,8 @@ def plot_modal_shape(df: pd.DataFrame, pasta_saida: str, video_name: str = "",
     resultado = {
         'r2': float(r2_score),
         'forma_modal_mm': forma_suavizada_df['modal_amplitude_mm'].to_numpy(dtype=float),
+        # forma sem o Savitzky-Golay (a janela de 51 colunas cresce em mm com o passo/resolução)
+        'forma_bruta_mm': forma_suavizada_df['displacement_mm'].to_numpy(dtype=float),
         'posicao_x_pixels': forma_suavizada_df['posicao_x_pixels'].to_numpy(dtype=float),
         'mac': None,
         'r2_geometria_fixa': None,

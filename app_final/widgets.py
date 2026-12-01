@@ -347,6 +347,7 @@ def entrada_detector(roottk, padrao):
     e_alto = campo("Canny limiar alto:", 2, 2, padrao.get('canny_alto', 150.0))
     tk.Label(frame, text="Limiares do Canny e do Sobel usam escalas diferentes; não compare os números entre métodos.",
              fg="gray30", font=("TkDefaultFont", 8)).grid(row=3, column=0, columnspan=4, sticky='w', pady=(4, 0))
+    e_reducao = campo("Redução de resolução (1 = original):", 4, 0, 1)
 
     def atualizar_estado(*_):
         sobel = valor_de[var_metodo.get()] == 'sobel'
@@ -376,6 +377,8 @@ def entrada_detector(roottk, padrao):
             if baixo > alto:
                 raise ValueError("O limiar baixo do Canny deve ser menor ou igual ao alto.")
             params.update(canny_baixo=baixo, canny_alto=alto)
+        # Não é parâmetro do detector: main.py retira esta chave e passa como fator_reducao (DM-011)
+        params['fator_reducao'] = num(e_reducao, "Redução de resolução", minimo=1.0)
         return params
 
     return ler

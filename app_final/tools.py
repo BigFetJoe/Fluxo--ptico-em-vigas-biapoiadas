@@ -181,10 +181,12 @@ def processar_frame(img, morsaDict=None, detector=None):
     detector = detector or de.EdgeDetector(**DETECTOR_PADRAO)
     return detector.detect(img)
 
-def calcular_escala(video_path, escala_dict, pasta_saida=None):
+def calcular_escala(video_path, escala_dict, pasta_saida=None, frame_idx=0):
     """
     Calcula os milímetros por pixel usando um frame do vídeo e o dicionário de calibração.
     escala_dict: {'x1': %, 'x2': %, 'y1': %, 'y2': %, 'h_mm': float}
+    frame_idx: quadro usado (ler_vibracoes passa o primeiro quadro após o corte inicial, para
+    não calibrar sobre o cartão/claquete do início dos clipes).
     """
     if not escala_dict or 'h_mm' not in escala_dict:
         return 1.0
@@ -192,7 +194,9 @@ def calcular_escala(video_path, escala_dict, pasta_saida=None):
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
         return 1.0
-        
+    if frame_idx:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, int(frame_idx))
+
     ret, frame = cap.read()
     cap.release()
     if not ret:
@@ -253,13 +257,44 @@ def calcular_escala(video_path, escala_dict, pasta_saida=None):
         print("Calibração de Escala falhou: Não foi possível detectar bordas sup/inf na área escolhida. Fator 1.0")
         return 1.0
 
+def reduzir_resolucao(img, fator):
+    """
+    Redução digital de resolução (DM-011): reamostra a imagem por 1/fator com cv2.INTER_AREA
+    (média das áreas dos pixels, o que um sensor de pixels maiores faria). Devolve
+    (imagem_reduzida, fx, fy), com fx = largura_original / largura_nova e fy idem na altura
+    (iguais a `fator` quando as dimensões são múltiplas dele). fator = 1 devolve a própria
+    imagem, sem cópia (o caminho padrão fica idêntico ao de antes).
+    A saída continua em uint8, como a de uma câmera real de 8 bits.
+    """
+    if fator is None or fator == 1:
+        return img, 1.0, 1.0
+    if fator < 1:
+        raise ValueError("fator de redução deve ser >= 1")
+    h, w = img.shape[:2]
+    nw = max(1, int(round(w / fator)))
+    nh = max(1, int(round(h / fator)))
+    red = cv2.resize(img, (nw, nh), interpolation=cv2.INTER_AREA)
+    return red, w / nw, h / nh
+
+
+def para_pixels_originais(xs, ys, fx, fy):
+    """
+    Leva coordenadas da imagem reduzida para pixels da imagem original: o centro do pixel i
+    reduzido corresponde a (i + 0,5)·f − 0,5 no original. Assim a escala mm/px, a geometria
+    (x0) e as chaves das colunas continuam em pixels originais, qualquer que seja o fator.
+    """
+    if fx == 1.0 and fy == 1.0:
+        return xs, ys
+    return (xs + 0.5) * fx - 0.5, (ys + 0.5) * fy - 0.5
+
+
 def _status_padrao(msg):
     print(msg)
 
 
 def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict=None, escala_dict=None,
                   segundos_iniciais=0.0, status_cb=None, geometria=None, freq_rede_hz=60.0,
-                  intervalo_visualizacao=100, salvar_csv_longo=False, detector=None):
+                  intervalo_visualizacao=100, salvar_csv_longo=False, detector=None, fator_reducao=1.0):
     """
     Lê o vídeo frame a frame, processa em memória, acumula a série temporal, exporta CSVs
     e gera os gráficos.
@@ -292,6 +327,12 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
     freq_rede_hz: frequência da rede elétrica (60 Hz no Brasil), para o diagnóstico de
     cintilação da iluminação (2 × rede).
 
+    fator_reducao: redução digital de resolução (DM-011), ≥ 1. A ROI recortada de cada quadro
+    é reduzida por 1/fator (cv2.INTER_AREA) antes da detecção; blur, Sobel e passo entre
+    colunas ficam fixos em pixels da imagem reduzida (D-071), como numa câmera de menor
+    resolução processada do mesmo jeito. As posições detectadas voltam para pixels originais,
+    então a escala (calibrada na resolução original) e a geometria não mudam. 1 = original.
+
     Retorna um dicionário com os parâmetros efetivos, os resultados numéricos
     (frequência, EVR, R², forma modal, matriz de deslocamentos), os tempos por etapa (s)
     e a lista de erros não fatais (ex.: falha num gráfico).
@@ -304,6 +345,9 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
     # 1. Preparação
     if not caminho_video:
         raise ValueError("Caminho do vídeo não especificado.")
+    fator_reducao = float(fator_reducao or 1.0)
+    if fator_reducao < 1:
+        raise ValueError("fator_reducao deve ser >= 1 (1 = resolução original).")
 
     limpar_pasta(pasta_saida)
     os.makedirs(pasta_saida, exist_ok=True)
@@ -323,16 +367,17 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
             fps = 30.0  # Fallback
             fonte_fps = "padrão (30)"
 
-    t0 = time.perf_counter()
-    fator_escala = 1.0
-    if escala_dict is not None:
-        fator_escala = calcular_escala(caminho_video, escala_dict, pasta_saida)
-    tempos['calibracao_escala'] = time.perf_counter() - t0
-
     # Quantos frames iniciais descartar (corte dos primeiros segundos)
     frame_inicial = 0
     if segundos_iniciais and segundos_iniciais > 0:
         frame_inicial = int(round(segundos_iniciais * fps))
+
+    t0 = time.perf_counter()
+    fator_escala = 1.0
+    if escala_dict is not None:
+        # calibra no primeiro quadro analisado (antes: sempre o quadro 0, que pode ter o cartão)
+        fator_escala = calcular_escala(caminho_video, escala_dict, pasta_saida, frame_idx=frame_inicial)
+    tempos['calibracao_escala'] = time.perf_counter() - t0
 
     # Inicializa o acumulador de dados com a escala encontrada
     extractor = de.VibrationTimeSeries(fps=fps, scale_factor=fator_escala)
@@ -347,6 +392,9 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
     brilho_medio = []  # brilho médio do quadro inteiro, para o diagnóstico de cintilação
     params_detector = dict(DETECTOR_PADRAO, **(detector or {}))
     detector = de.EdgeDetector(**params_detector)
+    fx = fy = 1.0
+    dim_roi = dim_roi_reduzida = None
+    n_deteccoes = 0  # pontos de borda detectados (para a taxa de detecção)
 
     while True:
         # Frames do corte inicial ou fora da subamostragem: grab() avança sem decodificar
@@ -365,11 +413,17 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
             brilho_medio.append(cv2.mean(gray)[0])  # = gray.mean() (soma inteira exata), mais rápido
             img_roi = recortar_roi(gray, ROI_dict) if ROI_dict else gray
+            if dim_roi is None:
+                dim_roi = img_roi.shape[:2]
+            img_roi, fx, fy = reduzir_resolucao(img_roi, fator_reducao)
+            if dim_roi_reduzida is None:
+                dim_roi_reduzida = img_roi.shape[:2]
             xs, ys = detector.detect_arrays(img_roi)
+            n_deteccoes += xs.size
             t1 = time.perf_counter()
             t_deteccao += t1 - t0
 
-            extractor.add_frame(frame_idx, (xs, ys))
+            extractor.add_frame(frame_idx, para_pixels_originais(xs, ys, fx, fy))
             t2 = time.perf_counter()
             t_acumulo += t2 - t1
 
@@ -415,6 +469,14 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
         'escala': dict(escala_dict) if escala_dict else None,
         'fator_escala_mm_px': float(fator_escala),
         'detector': detector.parametros(),
+        'fator_reducao': fator_reducao,
+        'fator_reducao_efetivo': [float(fx), float(fy)],
+        'roi_px': [int(dim_roi[1]), int(dim_roi[0])] if dim_roi else None,
+        'roi_px_reduzida': [int(dim_roi_reduzida[1]), int(dim_roi_reduzida[0])] if dim_roi_reduzida else None,
+        # fração das colunas amostradas (a cada `step` px da imagem reduzida) com borda detectada
+        'taxa_deteccao': (n_deteccoes / (saved_count * len(range(0, dim_roi_reduzida[1], detector.step)))
+                          if dim_roi_reduzida and saved_count else None),
+        'amplitude_px_reduzida': None,
         'n_frames_processados': int(saved_count),
         'n_colunas': 0,
         'freq_hz': None,
@@ -457,6 +519,7 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
         matriz_df = df.pivot(index='time_sec', columns='posicao_x_pixels', values='displacement_mm')
         resultado['matriz_deslocamentos'] = matriz_df.to_numpy(dtype=float)
         resultado['n_colunas'] = int(matriz_df.shape[1])
+        resultado['matriz_posicao_x_px'] = matriz_df.columns.to_numpy(dtype=float)
 
     t0 = time.perf_counter()
     try:
@@ -512,8 +575,15 @@ def ler_vibracoes(caminho_video, pasta_saida, taxa_extracao, fps_video, ROI_dict
         if forma is not None:
             resultado['r2'] = forma['r2']
             resultado['forma_modal_mm'] = forma['forma_modal_mm']
+            resultado['forma_posicao_x_px'] = np.asarray(forma.get('posicao_x_pixels', []), dtype=float)
             resultado['mac'] = forma.get('mac')
             resultado['r2_geometria_fixa'] = forma.get('r2_geometria_fixa')
+            resultado['forma_bruta_mm'] = np.asarray(forma.get('forma_bruta_mm', []), dtype=float)
+            fm = resultado['forma_bruta_mm']
+            if fm.size and fator_escala > 0:
+                # amplitude de pico da forma NÃO suavizada (P95 de |forma|: o máximo de uma forma
+                # ruidosa é enviesado para cima), em pixels da imagem efetivamente analisada
+                resultado['amplitude_px_reduzida'] = float(np.nanpercentile(np.abs(fm), 95) / fator_escala / fy)
     except Exception as e:
         erros.append(f"Forma modal: {e}")
     tempos['forma_modal'] = time.perf_counter() - t0

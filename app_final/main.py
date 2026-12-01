@@ -44,6 +44,8 @@ def main():
         erros = []
 
         resumos = []
+        params_detector = dict(params_detector)
+        fator_reducao = params_detector.pop('fator_reducao', 1.0)  # não é parâmetro do detector
 
         for i, video_path in enumerate(video_paths):
             try:
@@ -53,7 +55,8 @@ def main():
 
                 # Status vai para o console; a UI só é tocada via janela.after (thread-safe)
                 resultado = tll.ler_vibracoes(video_path, pasta_saida, taxa, fps_video, morsa_dict, escala_dict,
-                                              segundos_iniciais, status_cb=print, detector=params_detector)
+                                              segundos_iniciais, status_cb=print, detector=params_detector,
+                                              fator_reducao=fator_reducao)
                 for err in resultado['erros']:
                     erros.append((os.path.basename(video_path), err))
                 if resultado['freq_hz'] is not None:

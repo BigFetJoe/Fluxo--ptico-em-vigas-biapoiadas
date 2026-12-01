@@ -36,3 +36,27 @@ efetiva ≈ 5 px), o que afeta graus de liberdade e a interpretação do MAC.
 
 **Métrica de forma.** O *R²* do ajuste com quatro parâmetros livres é otimista (0,9999 no caso
 de referência); o MAC com a geometria real é a comparação adequada.
+
+**Resolução: margem ampla e o que a limita.** [EM REVISÃO: ver o aviso da Seção 5.5.] No enquadramento aproximado, a frequência e a forma
+se mantiveram até uma redução de 32 vezes (Seção 5.5.2), com a vibração ocupando de 0,16 a
+0,31 px da imagem analisada. Para a identificação do primeiro modo, portanto, a amplitude em
+pixels pode ficar bem abaixo de 1 px, desde que a borda seja detectada em muitas colunas e
+quadros: o que limitou a medição foi a geometria da imagem — a viga com 1 a 2,4 px de altura,
+menor que o núcleo de suavização, e a ROI com poucas linhas —, não a amplitude. Em termos
+práticos, o enquadramento aproximado tinha cerca de 30 vezes mais resolução do que o necessário
+para *f₁* e a forma no trecho filmado. A amplitude em milímetros é mais sensível (variação de até
+20 % em *r* = 32) e deve guiar a escolha da resolução quando a escala da forma importa.
+[PENDENTE: confirmar com a ROI mais alta e com o enquadramento aberto.]
+
+**A redução digital é otimista quanto ao ruído.** A média de área reduz o ruído do sensor por
+pixel; por isso o EVR subiu ao reduzir a imagem (Seção 5.5.3). Uma câmera de resolução menor com
+pixels maiores também integra mais luz, mas uma câmera com o mesmo tamanho de pixel e menos
+pixels, não. O resultado vale como limite superior de desempenho para a resolução simulada, e a
+comparação com o enquadramento aberto, que tem de fato menos pixels por milímetro, é a
+verificação necessária.
+
+**MAC contra a forma teórica no trecho aproximado.** O campo do zoom cobre cerca de 180 mm em
+torno do meio do vão, onde sen(π*x*/*L*) varia pouco. O MAC teórico discrimina pouco ali: no
+clipe C1320, cujo primeiro componente é uma deriva lenta e não o modo (Seção 5.5.4), ele foi de
+0,997. Por isso a comparação entre fatores usa o MAC contra a forma em *r* = 1, nas mesmas
+posições físicas.

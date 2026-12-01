@@ -136,3 +136,30 @@ bancada de trabalho, fora do repositório (`claude_workspace/decisions/registro_
 - **Efeito no caso de referência (referência da regressão regravada):** frequência
   44,768030 → 44,768028 Hz; EVR 99,9610 → 99,9643 %; R² 0,999878 → 0,999877; forma modal com
   diferença máxima de 0,0007 px. Canny + parábola: EVR 99,51 → 99,52 %; Canny puro inalterado.
+
+## DM-011 — Redução digital de resolução
+- **Data:** 2026-11-30 · **Quem:** Usuário escolheu a resolução como eixo do artigo (D-068) e
+  aprovou manter blur/Sobel fixos em pixels (D-071); implementação pelo Claude (autônoma)
+  · **Revisar:** sim (método de reamostragem, uint8)
+- **Decisão:** `ler_vibracoes(..., fator_reducao=r)` (r ≥ 1; padrão 1 = caminho antigo, sem
+  cópia). Em cada quadro, a ROI recortada é reduzida para round(L/r) × round(H/r) com
+  `cv2.INTER_AREA` (média de área, como um sensor de pixels maiores) e continua em uint8 (como
+  uma câmera real de 8 bits); blur 5×5, Sobel 3×3 e passo entre colunas ficam em pixels da
+  imagem reduzida. As posições detectadas voltam para pixels originais por
+  x_orig = (x_red + 0,5)·f_x − 0,5 (idem y), de modo que a escala mm/px — calibrada sempre na
+  resolução original — e a geometria (x0) não mudam com r. Resultado registra fatores efetivos
+  (f_x, f_y), dimensões da ROI reduzida, taxa de detecção e amplitude da forma em pixels da
+  imagem reduzida. A calibração de escala passou a usar o primeiro quadro após o corte inicial
+  (antes: quadro 0, que nos clipes Sony mostra o cartão).
+- **Por quê:** isolar o efeito da amostragem espacial sobre a medição; calibração em resolução
+  cheia para que o erro de escala não se misture ao efeito estudado; coordenadas originais para
+  comparar formas entre fatores nas mesmas posições físicas.
+- **Limitações (declarar no artigo):** a redução digital não reproduz a óptica (MTF), a
+  compressão nem o ruído de um sensor de baixa resolução: a média de área reduz o ruído por
+  pixel (otimista em relação a uma câmera com pixels pequenos e pouca luz). Validação física
+  com os pares aberto × zoom (D-069, D-074; razão de escala ≈ 5,1–5,3×).
+- **Verificação:** borda sintética com borrão σ = 2 px, reduzida por 2, 3, 4 e 8: erro de
+  posição ≤ 0,03 px da imagem reduzida (0,010–0,030); borda oscilando ±6 px recuperada com
+  erro < 0,25 px originais com r = 4 (`tests/test_resolucao.py`).
+- **Efeito no caso de referência:** nenhum (r = 1; regressão passa).
+

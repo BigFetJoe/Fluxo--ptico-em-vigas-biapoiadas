@@ -146,8 +146,11 @@ Correções pré-MVP trazidas pelos vídeos novos (2026-11-28, ensaio Sony de 06
   disponível. Seletor de detector na interface: `Sobel + parábola` · `Canny + parábola` ·
   `Canny puro (1 px)`. Ter os três permite medir no artigo quanto o refinamento sub-pixel
   contribui para o erro (ver [rigor §7](docs/rigor_metodologico.md#7-detector-de-borda-sobel--canny)).
-- ⬜ **Resolução:** fator de redução da imagem (`cv2.resize`, `INTER_AREA`), com o fator de
-  escala mm/px ajustado automaticamente.
+- ✅ **Resolução** (2026-11-30, DM-011): `fator_reducao` em `ler_vibracoes` (`cv2.resize`,
+  `INTER_AREA`, coordenadas de volta em pixels originais, escala calibrada na resolução cheia),
+  campo na interface e `varredura_resolucao.py` (tabela por fator: frequência, EVR, MAC teórico
+  e contra o fator 1, amplitude em px, colunas, taxa de detecção). Script dos clipes Sony:
+  `rodar_varredura_sony.sh`.
 - ⬜ Escolha da pasta de saída (hoje fixa em `./frames_saida`).
 - ⬜ Salvar e carregar **presets** de parâmetros (JSON).
 - ⬜ `metadados.json` por execução: parâmetros, fps e sua fonte, escala, hash do commit,
@@ -190,6 +193,19 @@ está em [docs/rigor_metodologico.md](docs/rigor_metodologico.md) (§ entre par�
 - 🟡 **Ajuste teórico com `L` e origem fixos** (§2) · *Fase 1* — implementado junto com o MAC;
   mesma pendência
 - ⬜ Métricas de qualidade por execução: EVR, SNR do pico, % de pontos interpolados (§2) · *Fase 3*
+- 🟡 **Métricas sem suavização para SHM** (D-079, 2026-11-30): o Savitzky-Golay da forma (janela
+  fixa de 51 colunas = 4,9 mm em resolução cheia, 155 mm com redução 32×) e o MAC escondem
+  diferenças locais — justamente o que a detecção de dano precisa. A varredura já usa forma
+  bruta, diferença RMS/máxima, ruído por metades do registro, resíduo por coluna e ruído de
+  curvatura. Falta: tirar o SG de tudo que não seja gráfico; reportar resolução espacial efetiva
+  (blur 5×5 · r, passo 2·r).
+- ⬜ **Teste de dano sintético**: implantar uma anomalia local conhecida (degrau ou mudança de
+  curvatura) nos quadros e medir, por resolução, se a forma bruta e a curvatura a detectam —
+  é o teste que responde se o processamento apaga falhas · *Fase 4*
+- ⬜ **Falsas bordas com ganho alto (B-16)**: o detector pega o 1º máximo acima do limiar de cima
+  para baixo; em resolução cheia com ganho de 19–21 dB, o ruído do fundo passa do limiar 30 e
+  gera detecções espúrias (EVR 90,6 → 18 % ao subir o topo da ROI). Avaliar limiar relativo ao
+  ruído medido do fundo ou escolher o máximo de maior gradiente perto da posição anterior
 
 ### Processamento de sinal
 - ✅ **Janela de Hann + interpolação do pico** da FFT; Δf reportado (DM-003) — erro máx.
@@ -229,7 +245,7 @@ está em [docs/rigor_metodologico.md](docs/rigor_metodologico.md) (§ entre par�
   (obturador global, 640×480, ~436 fps) × Sony de vídeo (obturador de cortina, 4K, 119,88 fps,
   exposição automática), na mesma viga · *Fase 4 / artigo*
 - ⬜ **Repetições**: média ± desvio e IC entre as 2 tomadas × 6 posições; ANOVA com tamanho de efeito (§4, §8) · *Fase 4*
-- ⬜ **Resolução física × digital**: 3 distâncias de câmera contra `cv2.resize` (§4) · *Fase 4*
+- 🟡 **Resolução física × digital**: pares aberto × zoom da Sony (zoom óptico, ≈ 5,1–5,3×; D-074) contra `cv2.resize` (§4); as distâncias da Basler ficaram de fora (resolução baixa, D-069)
 - ⬜ **Parâmetros em unidades físicas ou normalizadas** ao reduzir a resolução (passo em mm,
   limiares relativos ao contraste), para não confundir efeitos (§8) · *Fase 3*
 - ⬜ **Correlação espacial entre colunas** (§8): o blur 5×5 e o Sobel misturam colunas vizinhas,

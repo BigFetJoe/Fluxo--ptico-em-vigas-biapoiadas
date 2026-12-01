@@ -68,11 +68,11 @@ entre colunas, que a SVD separa do primeiro componente. [PENDENTE: varredura dos
 ## 5.3 Primeiro clipe da câmera 4K
 
 Clipe C1322 (enquadramento aproximado, excitação senoidal em 20 Hz, sem iluminação adicional;
-5 s iniciais descartados; ROI de 45 a 65 % da altura): **f = 20,000 Hz** (Δ*f* = 0,064 Hz),
-EVR de 69 %, *R²* do ajuste livre de 0,94, amplitude de cerca de 13 px. A frequência coincide
-com a da excitação. O EVR menor que no ensaio de referência indica maior participação de
-ruído ou de outros padrões [PENDENTE: investigar — ganho de 19–21 dB, borrão de 1/120 s,
-compressão].
+5 s iniciais descartados): **f = 20,000 Hz** (Δ*f* = 0,064 Hz), coincidente com a da excitação.
+Com a ROI de 50 a 62 % da altura e o detector em ponto flutuante (DM-010), o EVR foi de 90,6 % e
+a amplitude máxima da forma de 10,0 px (0,48 mm); na primeira análise (ROI de 45 a 65 %,
+suavização em 8 bits), o EVR havia sido de 69 %. O EVR menor que no ensaio de referência vem
+do ruído do sensor (ganho de 19–21 dB): ver Seção 5.5.3.
 
 Pela integração temporal (Seção 2.6), a amplitude medida com exposição de 1/120 s a 20 Hz é
 atenuada pelo fator sinc(20/120) = 0,955 (−4,5 %); com 1/330 s, 0,994.
@@ -85,5 +85,90 @@ da série temporal, com resultados idênticos (teste de equivalência e regress�
 clipes 4K, a decodificação do vídeo domina: 22,7 ms por quadro, isto é, cerca de 37 s dos 74 s
 do clipe C1322. (Fonte: `benchmarks/historico.csv`.)
 
-[PENDENTE: análise de sensibilidade — resolução, limiares do detector, tipo de detector,
-iluminação, taxa de amostragem.]
+## 5.5 Sensibilidade à resolução espacial
+
+> **[EM REVISÃO — 2026-11-30]** Os números desta seção vêm da 1ª varredura, cujas métricas de
+> forma usavam a forma suavizada por Savitzky-Golay (janela fixa de 51 colunas, que cresce de
+> 4,9 mm em *r* = 1 para 155 mm em *r* = 32) e o MAC, pouco sensível a diferenças locais. Com a
+> forma não suavizada, a diferença RMS em relação a *r* = 1 ficou abaixo de 5,3 % do pico até
+> *r* = 16, mas chegou a 14–33 % em *r* = 32: a faixa válida é menor que a indicada abaixo. A
+> varredura está sendo refeita com métricas sem suavização e ROI estendida para baixo (D-079).
+
+### 5.5.1 Desenho
+
+Seis clipes do enquadramento aproximado (zoom óptico, centro do vão no centro da imagem, sem
+acelerômetro em cena) foram processados com fatores de redução *r* ∈ {1; 2; 4; 5,2; 8; 16; 24;
+32; 48; 64; 96} (Seção 3.8): três com excitação senoidal em 20 Hz (C1322, C1323, C1324: sem luz,
+luz média, luz alta) e três com ruído branco (C1319, C1320, C1321, idem). Em todos: 5 s iniciais
+descartados (cartão), ROI de 50 a 62 % da altura na largura toda (3840 × 259 px em *r* = 1),
+detector Sobel + parábola com passo de 2 px, escala calibrada pela altura de 5,6 mm da viga
+(0,0476 mm/px; o campo cobre de *x* ≈ 329 a 511 mm do vão de 840 mm), 1561 a 1861 quadros
+(13 a 15,5 s; Δ*f* = 0,064–0,077 Hz). A referência de cada clipe é o próprio clipe em *r* = 1:
+erro de frequência relativo, MAC entre as formas nas mesmas posições físicas (MAC_r1) e
+variação da amplitude em mm. O fator 5,2 corresponde à razão de escala entre os enquadramentos
+aproximado e aberto (Seção 4.3). (Fonte: `app_final/varredura_resolucao.py`,
+`app_final/rodar_varredura_sony.sh`; tabelas em `docs/artigo/dados/varredura_resolucao/`.)
+
+### 5.5.2 Faixa em que a medição se mantém
+
+| Clipe | Excitação | Luz | *f* em *r* = 1 (Hz) | EVR em *r* = 1 / 2 (%) | Maior *r* válido¹ | Amplitude nesse *r* (px)² |
+|---|---|---|---|---|---|---|
+| C1322 | seno 20 Hz | sem | 20,000 | 90,6 / 98,8 | 48 | 0,12 |
+| C1323 | seno 20 Hz | média | 20,000 | 96,9 / 99,8 | 32 | 0,30 |
+| C1324 | seno 20 Hz | alta | 20,001 | 99,7 / 99,9 | 32 | 0,31 |
+| C1319 | ruído branco | sem | 21,744 | 61,9 / 98,9 | 48 | 0,06 |
+| C1321 | ruído branco | alta | 21,616 | 98,9 / 98,9 | 32 | 0,19 |
+| C1320 | ruído branco | média | — (ver 5.5.4) | 99,9 / 99,9 | — | — |
+
+¹ Maior fator com |Δ*f*| < Δ*f* e MAC_r1 ≥ 0,98 em relação a *r* = 1.
+² Amplitude máxima da forma modal em pixels da imagem reduzida; em *r* = 1 ela é de 10,0–10,6 px
+(0,48–0,51 mm) nos clipes senoidais e de 5,8 e 7,5 px (0,28 e 0,36 mm) nos de ruído.
+
+Até *r* = 32 — imagem de 120 × 8 px na ROI, 60 colunas, cerca de 1,5 mm por pixel — a
+frequência variou no máximo 0,008 Δ*f* (menos de 0,001 Hz) e o MAC_r1 ficou acima de 0,985 em
+todos os clipes válidos. A amplitude em mm variou no máximo 5 % até *r* = 24; em *r* = 32, de
+−3 a −20 %. Em *r* = 32 a vibração ocupa apenas 0,16 a 0,31 px da imagem analisada, isto é,
+algumas vezes a precisão do detector numa borda borrada (0,03–0,08 px, Seção 5.1): a
+estimativa sobrevive porque a decomposição em valores singulares combina dezenas de colunas e
+milhares de quadros. Nenhuma tendência sistemática da frequência com *r* foi observada.
+
+A partir de *r* = 48 os resultados se degradam de forma abrupta: em C1323, C1324 e C1321 o MAC_r1
+cai para 0,11–0,12 e a amplitude cresce artificialmente (de 7 a 12 vezes), sinal de saltos da
+borda entre linhas; em *r* = 64 a taxa de detecção cai para 0,56–0,99 e, em *r* = 96, para
+0,07–0,60, com a frequência perdida. Nesses fatores a viga, de 117 px de altura em *r* = 1, ocupa
+1 a 2,4 px — menos que o núcleo 5 × 5 da suavização — e a própria ROI tem 3 a 5 linhas, de modo
+que a degradação mistura a perda de resolução com o efeito de borda da ROI.
+[PENDENTE: repetir *r* ≥ 32 com ROI mais alta para separar os dois efeitos.]
+
+### 5.5.3 Iluminação e resolução
+
+Na resolução cheia, o EVR caiu com a falta de luz: 90,6 % (seno) e 61,9 % (ruído) sem luz,
+contra 99,7 e 98,9 % com luz alta. Os clipes sem luz foram gravados com ganho de 19–21 dB pela
+exposição automática (Seção 4.3), e o ruído do sensor, sem correlação entre pixels, entra como
+componente não estrutural na decomposição. Com *r* = 2 o EVR desses clipes subiu para 98,8 e
+98,9 %, igualando-se ao dos clipes com luz: a média de 2 × 2 pixels já remove a maior parte do
+ruído. A frequência e a forma não foram afetadas pela iluminação em nenhum fator até *r* = 32.
+Como a exposição era automática, o efeito atribuído à luz é, na verdade, o do ganho que a câmera
+aplicou para compensá-la.
+
+### 5.5.4 Casos anômalos
+
+No clipe C1320 (ruído branco, luz média), o primeiro componente da decomposição não é o modo
+de vibração, e sim uma deriva lenta (pico em 0,03 Hz, abaixo do primeiro bin, com amplitude de
+0,79 mm e EVR de 99,9 %), em todos os fatores. A falha não depende da resolução e foi excluída
+da tabela. [PENDENTE: investigar a origem da deriva (movimento da câmera, ajuste automático de
+exposição, deriva do excitador) e avaliar um filtro passa-alta antes da decomposição.]
+
+As frequências obtidas com ruído branco em C1319 e C1321, 21,744 e 21,616 Hz, diferem em
+0,128 Hz (0,6 %, cerca de 1,7 Δ*f*) entre tomadas da mesma montagem. [PENDENTE: comparar com a
+repetibilidade das três tomadas de C1307–C1309 e com o acelerômetro.]
+
+### 5.5.5 Validação física: enquadramento aberto × aproximado
+
+[PENDENTE: clipes abertos C1315–C1317 (ruído branco, sem acelerômetro em cena, *r* de 1 a 32) em
+processamento. Comparação prevista: C1319–C1321 em *r* = 5,2 contra C1315–C1317 em *r* = 1, no
+trecho comum do vão. Ressalvas: tomadas diferentes; exposição automática diferente entre os
+enquadramentos (sem luz: f/2,8, ISO 1250, +14 dB no aberto; f/4,4, ISO 2500, 19–21 dB no
+aproximado).]
+
+[PENDENTE: limiares do detector, tipo de detector e taxa de amostragem.]

@@ -48,7 +48,8 @@ Implicações:
 
 ## Cena
 
-Viga fina (aparentemente barra redonda escura) sobre dois apoios laranja; shaker Brüel & Kjær
+Viga de aço biapoiada, vão de 840 mm, seção retangular 24 × 5,6 mm (fonte: qualificação de
+mestrado de J. G. C. Monteiro, 2026; **mesma viga**, confirmado pelo usuário em 2026-11-30), sobre dois apoios; shaker Brüel & Kjær
 Vibration Exciter Type 4809 sob a viga, ligado por haste; acelerômetro sobre a viga junto ao
 shaker; refletor LED à frente; a partir do C1298, um segundo sensor pendurado acima da viga.
 
@@ -100,3 +101,21 @@ parceiro:** frequência do shaker no dia 2 e fps efetivo da Basler.
   horizontal o efeito é pequeno (a borda ocupa poucas linhas), mas deve ser citado.
 - **Estabilização eletrônica**, se ligada, inutiliza a medição de deslocamento.
 - **Custo:** decodificar 4K domina o tempo de processamento (ver ROADMAP).
+
+## Complementos de 2026-11-30 (usuário e verificação)
+
+- **Centro do vão no centro da imagem** em todos os clipes (aberto e zoom), segundo o usuário:
+  x0 = 420 mm − (largura_px / 2) · k, com k (mm/px) de cada enquadramento.
+- **"Pos 8" / "Pos 17"**: posição (em cm, segundo o usuário) do **segundo acelerômetro, magnético**, a
+  partir da extremidade esquerda no vídeo. Acrescenta massa e altera a frequência; não tem relação
+  com o zoom. **Medido na imagem (D-075):** eixos dos apoios em x ≈ 345 e 3480 px no enquadramento
+  aberto (k ≈ 0,268 mm/px para 840 mm); acelerômetro de Pos 8 a ~202 mm do apoio **direito** do
+  vídeo; o de Pos 17 a ~4 mm à esquerda do meio do vão. Os números batem com **polegadas a partir do
+  apoio direito do vídeo** (8 in = 203 mm; 17 in = 432 mm), não com centímetros — **confirmado
+  pelo usuário** (2026-11-30). A qualificação, de outra sessão, dá Pos 8 em x = 700 mm.
+- **Zoom óptico** (teste de correlação espacial do ruído, D-074): grão do ruído igual nos dois
+  enquadramentos (correlação 0,42–0,44 em 1 px, ~0 a partir de 2 px). Razão de escala zoom/aberto
+  ≈ 5,1–5,3× pela altura aparente da viga (21,4–21,7 px no aberto; 110–114 px no zoom).
+- **Ressalvas da comparação aberto × zoom** (D-072): tomadas diferentes; exposição automática
+  diferente (sem luz: aberto f/2.8, ISO 1250, +14 dB; zoom f/4.4, ISO 2500, 19–21 dB; obturador
+  1/120 s nos dois); só o trecho comum do vão é comparável.
