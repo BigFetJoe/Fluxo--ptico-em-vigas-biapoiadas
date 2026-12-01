@@ -45,7 +45,7 @@ def test_forma_modal_recupera_seno(df_modal_sintetico):
 
 
 def test_ajuste_teorico_r2_alto_para_seno(df_modal_sintetico):
-    forma = sma.suavizar_forma_modal(sma.extrair_forma_modal(df_modal_sintetico(10.0, 440.0)))
+    forma = sma.extrair_forma_modal(df_modal_sintetico(10.0, 440.0))  # sem suavização (DM-013)
     _, r2 = sma.ajustar_curva_teorica(forma)
     assert r2 > 0.999
 

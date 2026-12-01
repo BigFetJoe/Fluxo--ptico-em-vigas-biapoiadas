@@ -50,7 +50,7 @@ vermelho sobre o 1º frame):
   componente.
 - `extrair_forma_modal` — `Vt[0,:]` escalado, com o sinal corrigido (ambiguidade da SVD) pela
   correlação com os dados.
-- `suavizar_forma_modal` — Savitzky-Golay (janela 51, ordem 3).
+- ~~`suavizar_forma_modal`~~ — removida em 2026-12-01 (DM-013): a forma modal não é suavizada.
 - `ajustar_curva_teorica` — mínimos quadrados de `A·sin(πx/L+φ)+C`, com R².
 
 ### `data_visualization.py`

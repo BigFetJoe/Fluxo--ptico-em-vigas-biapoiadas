@@ -23,7 +23,7 @@ vídeo ──► recorte da ROI ──► borda superior sub-pixel ──► mat
                                                 ┌───────────────────┴───────────────────┐
                                            U[:,0] (tempo)                          Vt[0,:] (espaço)
                                                 │                                       │
-                                               FFT                        Savitzky-Golay + ajuste
+                                               FFT                  ajuste (sem suavização, DM-013)
                                                 │                           A·sin(πx/L+φ)+C  (R²)
                                      frequência fundamental                       forma modal
 ```

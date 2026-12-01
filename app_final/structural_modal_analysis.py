@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 from scipy.fft import fft, fftfreq
 from scipy.linalg import svd
-from scipy.signal import savgol_filter, detrend, hilbert
+from scipy.signal import detrend, hilbert
 from scipy.signal.windows import hann
 from scipy.optimize import curve_fit
 from sklearn.metrics import r2_score
@@ -227,31 +227,6 @@ def extrair_forma_modal(df: pd.DataFrame, video_name: str = "", tendencia_linear
     return df_forma
 
 
-def suavizar_forma_modal(shape_df: pd.DataFrame, window_length: int = 51, polyorder: int = 3) -> pd.DataFrame:
-    """
-    Suaviza a forma modal calculada utilizando o filtro Savitzky-Golay, retendo apenas a linha azul de amplitude.
-    """
-    if shape_df.empty or len(shape_df) < 3:
-        # Se não houver pontos suficientes, não há como suavizar
-        return shape_df
-
-    # Garantir janela ímpar e menor/igual ao tamanho dos dados
-    n_pontos = len(shape_df)
-    if window_length > n_pontos:
-        window_length = n_pontos if n_pontos % 2 != 0 else n_pontos - 1
-    elif window_length % 2 == 0:
-        window_length += 1
-
-    # Extrair os arrays
-    y = shape_df['modal_amplitude_mm'].values
-    
-    # Suavização inicial da forma modal para o gráfico (Savitzky-Golay)
-    # y_alisado será a nossa "linha azul" principal
-    y_alisado = savgol_filter(y, window_length=window_length, polyorder=polyorder)
-    shape_df['modal_amplitude_mm'] = y_alisado # Atualiza a forma modal para plotagem mais orgânica
-    
-    return shape_df
-
 from typing import Tuple
 
 def _funcao_teorica_viga_biapoiada(x, A, L, phi, C):
@@ -348,7 +323,7 @@ def avaliar_forma_com_geometria(forma_df: pd.DataFrame, fator_escala_mm_px: floa
     esquerdo) da coluna x = 0 da ROI, 'modo': 1}. A posição de cada coluna é
     s = x0_mm + x_px · fator_escala. Exige a calibração de escala (mm/px).
 
-    Usa por padrão a forma NÃO suavizada (coluna 'displacement_mm'): o Savitzky-Golay
+    Usa a forma NÃO suavizada (coluna 'displacement_mm'; desde a DM-013 o pipeline não suaviza): o Savitzky-Golay
     aproxima a curva de uma senoide suave e inflaria a concordância (DM-007).
 
     Retorna {'mac', 'r2_geometria_fixa', 'amplitude_ajustada', 'posicao_mm', 'forma_teorica'}.

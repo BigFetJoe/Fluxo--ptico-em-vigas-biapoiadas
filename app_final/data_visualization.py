@@ -108,36 +108,38 @@ def plot_modal_shape(df: pd.DataFrame, pasta_saida: str, video_name: str = "",
     com o modo teórico na posição real (MAC, R² com geometria fixa) e plota essa curva.
     Retorna {'r2', 'forma_modal_mm', 'posicao_x_pixels', 'mac', 'r2_geometria_fixa'}.
     """
+    # Forma NÃO suavizada (DM-013): o Savitzky-Golay (janela fixa de 51 colunas) apagava diferenças
+    # locais — justamente as que interessam à detecção de dano — e a janela crescia em mm com a
+    # redução de resolução. Gráfico, Excel, R² e MAC usam a forma do 1º componente da SVD.
     forma_df = sma.extrair_forma_modal(df, video_name)
-    forma_suavizada_df = sma.suavizar_forma_modal(forma_df)
 
     # Gerar a curva teórica e calcular o R2 (Para a viga Biapoiada)
-    forma_suavizada_df, r2_score = sma.ajustar_curva_teorica(forma_suavizada_df)
+    forma_df, r2_score = sma.ajustar_curva_teorica(forma_df)
 
-    if forma_suavizada_df.empty:
+    if forma_df.empty:
         return {'r2': 0.0, 'forma_modal_mm': np.array([]), 'posicao_x_pixels': np.array([])}
     resultado = {
         'r2': float(r2_score),
-        'forma_modal_mm': forma_suavizada_df['modal_amplitude_mm'].to_numpy(dtype=float),
-        # forma sem o Savitzky-Golay (a janela de 51 colunas cresce em mm com o passo/resolução)
-        'forma_bruta_mm': forma_suavizada_df['displacement_mm'].to_numpy(dtype=float),
-        'posicao_x_pixels': forma_suavizada_df['posicao_x_pixels'].to_numpy(dtype=float),
+        'forma_modal_mm': forma_df['modal_amplitude_mm'].to_numpy(dtype=float),
+        # mantido por compatibilidade (igual a forma_modal_mm desde a DM-013)
+        'forma_bruta_mm': forma_df['displacement_mm'].to_numpy(dtype=float),
+        'posicao_x_pixels': forma_df['posicao_x_pixels'].to_numpy(dtype=float),
         'mac': None,
         'r2_geometria_fixa': None,
     }
     aval = None
     if geometria:
-        aval = sma.avaliar_forma_com_geometria(forma_suavizada_df, fator_escala_mm_px, geometria)
+        aval = sma.avaliar_forma_com_geometria(forma_df, fator_escala_mm_px, geometria)
         resultado['mac'] = aval['mac']
         resultado['r2_geometria_fixa'] = aval['r2_geometria_fixa']
         
     fig = go.Figure()
     
-    # Adicionar o traço da Forma Modal (Experimental Suavizada)
+    # Adicionar o traço da Forma Modal (experimental, sem suavização)
     fig.add_trace(
         go.Scatter(
-            x=forma_suavizada_df['posicao_x_pixels'], 
-            y=forma_suavizada_df['modal_amplitude_mm'],
+            x=forma_df['posicao_x_pixels'], 
+            y=forma_df['modal_amplitude_mm'],
             mode='lines+markers',
             name="Forma Modal Experimental",
             line=dict(color='blue', width=2),
@@ -146,11 +148,11 @@ def plot_modal_shape(df: pd.DataFrame, pasta_saida: str, video_name: str = "",
     )
     
     # Adicionar o traço da Curva Teórica (Esperado Perfeito)
-    if 'modal_teorica_mm' in forma_suavizada_df.columns and not forma_suavizada_df['modal_teorica_mm'].isna().all():
+    if 'modal_teorica_mm' in forma_df.columns and not forma_df['modal_teorica_mm'].isna().all():
         fig.add_trace(
             go.Scatter(
-                x=forma_suavizada_df['posicao_x_pixels'], 
-                y=forma_suavizada_df['modal_teorica_mm'],
+                x=forma_df['posicao_x_pixels'], 
+                y=forma_df['modal_teorica_mm'],
                 mode='lines',
                 name="Teórica (Esperado Perfeito)",
                 line=dict(color='green', width=2, dash='dash')
@@ -160,7 +162,7 @@ def plot_modal_shape(df: pd.DataFrame, pasta_saida: str, video_name: str = "",
     if aval is not None:
         fig.add_trace(
             go.Scatter(
-                x=forma_suavizada_df['posicao_x_pixels'],
+                x=forma_df['posicao_x_pixels'],
                 y=aval['forma_teorica'],
                 mode='lines',
                 name=f"Teórica com geometria real (MAC = {aval['mac']:.4f})",
@@ -192,11 +194,11 @@ def plot_modal_shape(df: pd.DataFrame, pasta_saida: str, video_name: str = "",
     colunas_export = ['posicao_x_pixels', 'displacement_mm', 'modal_amplitude_mm']
     nomes_colunas = ['Posicao_X_Pixels', 'Desloc_Bruto_mm', 'Desloc_Experimental_Suavizado_mm']
     
-    if 'modal_teorica_mm' in forma_suavizada_df.columns:
+    if 'modal_teorica_mm' in forma_df.columns:
          colunas_export.append('modal_teorica_mm')
          nomes_colunas.append('Desloc_Teorico_Perfeito_mm')
          
-    df_export = forma_suavizada_df[colunas_export].copy()
+    df_export = forma_df[colunas_export].copy()
     df_export.columns = nomes_colunas
     
     # Adicionar o valor de R2 como uma meta-informação na própria tabela para fácil leitura

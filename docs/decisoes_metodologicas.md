@@ -174,3 +174,18 @@ bancada de trabalho, fora do repositório (`claude_workspace/decisions/registro_
   f₁ ≈ 21,7 Hz, abaixo de Nyquist (59,9 Hz) e acima da deriva.
 - **Efeito:** só nos números da Seção 5.5.5 do artigo.
 
+## DM-013 — Forma modal sem suavização
+- **Data:** 2026-12-01 · **Quem:** Usuário decidiu remover o filtro (após o Claude mostrar o efeito
+  dele na análise de resolução); implementação pelo Claude · **Revisar:** não
+- **Decisão:** removida a suavização de Savitzky-Golay (janela de 51 colunas, ordem 3) da forma
+  modal (`sma.suavizar_forma_modal`, que vinha do código original). Gráfico, Excel,
+  `forma_modal_mm`, ajuste teórico (R²) e MAC passam a usar a forma do 1º componente da SVD, sem
+  filtro espacial adicional.
+- **Por quê:** a janela era fixa em número de colunas, então crescia em milímetros com o passo e
+  com a redução de resolução (4,9 mm em resolução cheia, 155 mm com redução de 32×) e apagava
+  diferenças locais — justamente as que interessam à detecção de dano. Na análise de resolução,
+  forma suavizada + MAC davam a falsa impressão de "forma preservada até 32×" (D-079).
+- **Efeito no caso de referência (referência regravada):** frequência e EVR inalterados; R² livre
+  0,999877 → 0,999837; forma modal com diferença máxima de 0,038 px. Os números da análise de
+  resolução não mudam (a varredura já usava a forma não suavizada).
+

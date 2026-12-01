@@ -199,8 +199,8 @@ está em [docs/rigor_metodologico.md](docs/rigor_metodologico.md) (§ entre par�
   fixa de 51 colunas = 4,9 mm em resolução cheia, 155 mm com redução 32×) e o MAC escondem
   diferenças locais — justamente o que a detecção de dano precisa. A varredura já usa forma
   bruta, diferença RMS/máxima, ruído por metades do registro, resíduo por coluna e ruído de
-  curvatura. Falta: tirar o SG de tudo que não seja gráfico; reportar resolução espacial efetiva
-  (blur 5×5 · r, passo 2·r).
+  curvatura. ✅ SG removido do pipeline inteiro (DM-013, 2026-12-01). Falta: reportar resolução
+  espacial efetiva (blur 5×5 · r, passo 2·r).
 - ⬜ **Teste de dano sintético**: implantar uma anomalia local conhecida (degrau ou mudança de
   curvatura) nos quadros e medir, por resolução, se a forma bruta e a curvatura a detectam —
   é o teste que responde se o processamento apaga falhas · *Fase 4*

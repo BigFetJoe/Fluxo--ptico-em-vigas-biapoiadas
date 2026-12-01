@@ -73,14 +73,15 @@ conjunto de instantes com *e*(*t*) ≥ 0,5·P₉₉(*e*), e
 $$ \hat{\phi}(x_j) = \sigma_1\, v_{1j}\; \mathrm{mediana}_{t\,\in\,\text{ativo}}\, e(t) \qquad \text{(DM-005).} $$
 
 O sinal, arbitrário na SVD, é fixado de modo que o ponto de maior amplitude seja positivo
-(DM-006). Para visualização, a forma é suavizada por um filtro de Savitzky-Golay
-(janela 51, ordem 3) [@savitzky1964].
+(DM-006). A forma **não** é suavizada (DM-013): um filtro de Savitzky-Golay com janela fixa
+em colunas [@savitzky1964], usado em versões anteriores, apagava diferenças locais e crescia em
+milímetros com a redução de resolução.
 
 ## 3.6 Comparação com a forma teórica
 
 São calculadas duas comparações com o primeiro modo da viga biapoiada (Seção 2.1):
 
-1. **Ajuste livre:** mínimos quadrados de *A* sin(π*x*/*L* + φ) + *C* sobre a forma suavizada,
+1. **Ajuste livre:** mínimos quadrados de *A* sin(π*x*/*L* + φ) + *C* sobre a forma,
    com *A*, *L*, φ e *C* livres, reportando *R²*. Por ter quatro parâmetros livres, esse ajuste
    discrimina pouco (*R²* = 0,9999 no caso de referência).
 2. **Geometria fixa:** com o vão *L* e a posição *x*₀ da borda esquerda da ROI no vão, cada

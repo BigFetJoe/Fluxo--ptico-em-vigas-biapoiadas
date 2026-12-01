@@ -2,8 +2,8 @@
 
 ## 4.1 Viga e excitação
 
-Viga de aço biapoiada **com defeito** — entalhe transversal de 2 mm de profundidade, atravessando
-a largura, no meio do vão (*x* = 420 mm) —, com vão
+Viga de aço biapoiada **com defeito** — entalhe transversal de 2 mm de profundidade na face
+superior, atravessando a largura, em *x* ≈ 703 mm (137 mm do apoio direito), fora dos campos analisados —, com vão
 de 840 mm entre os eixos dos apoios e seção retangular de 24 mm × 5,6 mm (5,6 mm na vertical, a altura vista pela câmera), excitada por um excitador
 eletrodinâmico (Brüel & Kjær Type 4809) ligado à viga por uma haste, com sinal senoidal em
 20 Hz ou ruído branco. Em parte dos clipes, um acelerômetro magnético foi fixado sob a viga a
