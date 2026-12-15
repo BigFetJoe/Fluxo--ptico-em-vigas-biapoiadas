@@ -308,7 +308,15 @@ está em [docs/rigor_metodologico.md](docs/rigor_metodologico.md) (§ entre par�
   variação de luz ao longo do dia, e um modelo frequência × temperatura para separar efeito
   ambiental de dano.
 
-- Modos superiores (`find_peaks` no espectro, componentes 2..k da SVD).
+- **Comparação de métodos de identificação modal (candidato a outro artigo).** Nos mesmos
+  vídeos, comparar: (1) SVD espaço-tempo + FFT (método original do app); (2) o mesmo com
+  passa-alta de 2 Hz antes da SVD (corrige a deriva lenta que excluiu o C1320, artigo §5.5.4);
+  (3) FDD; (4) SSI-COV. Critério fixado antes: f₁ × FRF da mesma tomada, estabilidade de f₁ e
+  MAC ao longo de *r*, taxa de identificação (inclusive C1320). Hipótese: com um modo só, f₁
+  empata dentro de Δf; a diferença está na robustez. Origem: reunião de 02/12 e D-118/D-119
+  (o artigo do ICOVP adotou o FDD sem essa comparação).
+- Modos superiores (`find_peaks` no espectro, componentes 2..k da SVD). Com 119,88 fps o 2º
+  modo (~72–84 Hz) aparece dobrado em ~36–48 Hz; a 240 fps fica abaixo de Nyquist.
 - Estimativa de amortecimento (meia potência ou decaimento livre).
 - Curvatura modal para localização de dano (sensível a ruído; exige suavização robusta).
 - Fluxo óptico denso (Farnebäck) ou correlação de imagem (DIC) como alternativas à detecção
