@@ -84,9 +84,10 @@ próxima versão, com registro próprio. A origem da deriva não foi determinada
 
 **Frequência medida × modelo e × FRF.** A FRF no ponto de excitação, medida na mesma
 montagem, deu *f₁* ≈ 21,95 Hz, e o vídeo, 21,6–21,7 Hz (0,9–1,6 % abaixo; Seção 5.5.6). Uma viga de
-Euler-Bernoulli de aço com as dimensões nominais e apoios ideais daria ≈ 18,2 Hz: a diferença de
-cerca de 20 % é do modelo (apoios não ideais, rigidez da haste do excitador, defeito), não da
-medição por vídeo, e por isso o modelo analítico não é usado como referência de frequência. No
+Euler-Bernoulli de aço com as dimensões nominais (vão de 760 mm, D-125; seção 24 × 5,6 mm; E = 200 GPa e
+ρ = 7850 kg/m³ adotados — [PENDENTE: fonte de E e ρ]) e apoios ideais daria ≈ 22,2 Hz, 1,1 % acima da
+FRF: o modelo fica próximo, mas a FRF continua sendo a referência de frequência, por medir a montagem
+real (apoios, haste do excitador, entalhe). (Com o vão antigo de 840 mm o modelo dava 18,2 Hz.) No
 trecho aproximado, o MAC contra sen(π*x*/*L*) também não discrimina: foi de 0,997 até para a
 deriva de C1320.
 

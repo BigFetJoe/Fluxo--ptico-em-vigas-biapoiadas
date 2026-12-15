@@ -87,7 +87,7 @@ São calculadas duas comparações com o primeiro modo da viga biapoiada (Seçã
 2. **Geometria fixa:** com o vão *L* e a posição *x*₀ da borda esquerda da ROI no vão, cada
    coluna corresponde à posição *s_j* = *x*₀ + *x_j*·*s*; compara-se a forma **não suavizada**
    com sin(π*s_j*/*L*) pelo MAC e pelo *R²* com apenas a amplitude ajustada (DM-007). Aqui,
-   *L* = 840 mm e *x*₀ vem de o meio do vão estar no centro horizontal da imagem (Seção 4.3).
+   *L* = 760 mm (D-125) e *x*₀ vem de o meio do vão estar no centro horizontal da imagem (Seção 4.3).
 
 ## 3.7 Diagnóstico de cintilação
 

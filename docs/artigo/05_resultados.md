@@ -224,8 +224,10 @@ alta — neste último caso, mesmo sem o modo ter sido identificado no aberto. N
 luz média e alta, o primeiro componente filtrado concentra-se perto do apoio esquerdo
 (*x* ≈ 110–160 mm; Fig. 7), o que indica detecções espúrias junto ao apoio, e não vibração da
 viga; sem luz, a forma do aberto cresce do apoio para o meio do vão como o primeiro modo
-(mediana de 0,0085 mm entre *x* = 85 e 115 mm contra 0,0236 mm entre 400 e 440 mm: razão 0,36,
-próxima de sen(π·100/840) = 0,37).
+(mediana de 0,0085 mm entre *x* = 85 e 115 mm contra 0,0236 mm entre 400 e 440 mm: razão 0,36).
+[PENDENTE: comparação teórica a refazer com o vão de 760 mm (D-125). As posições *x* acima vêm de
+x0 calculado com o centro do vão em 420 mm (vão antigo de 840 mm); com 760 mm elas mudam ~40 mm e a
+razão teórica deixa de ser sen(π·100/840) = 0,37.]
 
 [Limiares do detector, tipo de detector e taxa de amostragem: fora deste artigo.]
 

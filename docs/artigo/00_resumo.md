@@ -19,7 +19,7 @@ ruído do sensor; a relação pixel-milímetro define quantos pixels o deslocame
 Juntos, eles determinam a relação sinal-ruído da borda detectada e a incerteza da sua posição
 subpixel, que se propagam às séries de deslocamento e aos parâmetros modais. Este trabalho
 quantifica a sensibilidade da frequência fundamental e da forma do primeiro modo à resolução
-espacial e à iluminação. Uma viga de aço biapoiada com defeito (vão de 840 mm, seção de 24 mm × 5,6 mm),
+espacial e à iluminação. Uma viga de aço biapoiada com defeito (vão de 760 mm, seção de 24 mm × 5,6 mm),
 excitada por um excitador eletrodinâmico com sinal senoidal e com ruído branco, foi filmada por
 uma câmera Sony PXW-Z200 em 4K a 119,88 quadros/s, em três níveis de iluminação e dois
 enquadramentos obtidos por zoom óptico: o vão inteiro e um trecho central de cerca de 180 mm,
@@ -57,7 +57,7 @@ image. Together they determine the signal-to-noise ratio of the detected edge an
 uncertainty of its subpixel position, which propagate to the displacement time series and to
 the modal parameters. This work quantifies the sensitivity of the fundamental frequency and of
 the first mode shape to spatial resolution and illumination. A damaged simply supported steel beam
-(840 mm span, 24 mm × 5.6 mm cross-section), driven by an electrodynamic shaker with sine and
+(760 mm span, 24 mm × 5.6 mm cross-section), driven by an electrodynamic shaker with sine and
 white-noise signals, was recorded by a Sony PXW-Z200 camera in 4K at 119.88 fps under three
 illumination levels and two optical-zoom framings: the full span and a central segment of about
 180 mm, with 5.1 to 5.3 times more pixels per millimeter. The top edge of the beam is located
