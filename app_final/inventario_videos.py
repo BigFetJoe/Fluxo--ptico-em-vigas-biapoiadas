@@ -8,7 +8,7 @@ Uso (de dentro de códigos/app_final):
 
 --testar-leitura decodifica 30 frames de cada formato distinto e mede o tempo por frame.
 --exiftool <exe> lê também os metadados POR FRAME que a Sony grava no MP4 (trilha "rtmd"):
-obturador, abertura, ISO, ganho e balanço de branco, e resume a variação ao longo do clipe
+fps de captura, obturador, abertura, ISO, ganho e balanço de branco, e resume a variação ao longo do clipe
 (ganho variando = ganho automático ligado). Requer o ExifTool (exiftool.org).
 """
 import json
@@ -94,7 +94,7 @@ def ler_exiftool_por_frame(caminho_video, exe):
     # comando chegam corrompidos ao ExifTool.
     import tempfile
     args = ["-charset", "filename=utf8", "-ee3", "-n", "-j", "-G3",
-            "-ExposureTime", "-FNumber", "-ISO", "-MasterGainAdjustment", "-WhiteBalance",
+            "-ExposureTime", "-FNumber", "-ISO", "-MasterGainAdjustment", "-WhiteBalance", "-FrameRate",
             os.path.abspath(caminho_video)]
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".args", delete=False) as f:
         f.write(os.linesep.join(args) + os.linesep)
@@ -121,7 +121,11 @@ def ler_exiftool_por_frame(caminho_video, exe):
 
     ganho = [float(x) for x in valores('MasterGainAdjustment') if isinstance(x, (int, float))]
     exp = valores('ExposureTime')
+    # FrameRate da trilha rtmd = fps de CAPTURA. Em câmera lenta (S&Q) difere do fps do contêiner:
+    # ex. 239,76 fps capturados e gravados como 59,94 fps. Sem o XML, é a única fonte do fps real.
+    fps_rtmd = [float(x) for x in valores('FrameRate') if isinstance(x, (int, float))]
     return {
+        'exif_fps_captura': distintos('FrameRate') if fps_rtmd else None,
         'exif_n_amostras': len(exp),
         'exif_obturador_s': distintos('ExposureTime'),
         'exif_abertura_f': distintos('FNumber'),

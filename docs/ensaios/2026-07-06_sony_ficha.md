@@ -48,7 +48,7 @@ Implicações:
 
 ## Cena
 
-Viga de aço biapoiada, vão de 840 mm, seção retangular 24 × 5,6 mm (fonte: qualificação de
+Viga de aço biapoiada, vão de **760 mm** (D-125, informado pelo usuário em 2026-12-09; a qualificação dizia 840 mm), seção retangular 24 × 5,6 mm (fonte: qualificação de
 mestrado de J. G. C. Monteiro, 2026; **mesma viga**, confirmado pelo usuário em 2026-11-30), sobre dois apoios; shaker Brüel & Kjær
 Vibration Exciter Type 4809 sob a viga, ligado por haste; acelerômetro sobre a viga junto ao
 shaker; refletor LED à frente; a partir do C1298, um segundo sensor pendurado acima da viga.
@@ -105,11 +105,11 @@ parceiro:** frequência do shaker no dia 2 e fps efetivo da Basler.
 ## Complementos de 2026-11-30 (usuário e verificação)
 
 - **Centro do vão no centro da imagem** em todos os clipes (aberto e zoom), segundo o usuário:
-  x0 = 420 mm − (largura_px / 2) · k, com k (mm/px) de cada enquadramento.
+  x0 = 380 mm − (largura_px / 2) · k (era 420 mm com o vão antigo de 840 mm; D-125), com k (mm/px) de cada enquadramento.
 - **"Pos 8" / "Pos 17"**: posição (em cm, segundo o usuário) do **segundo acelerômetro, magnético**, a
   partir da extremidade esquerda no vídeo. Acrescenta massa e altera a frequência; não tem relação
   com o zoom. **Medido na imagem (D-075):** eixos dos apoios em x ≈ 345 e 3480 px no enquadramento
-  aberto (k ≈ 0,268 mm/px para 840 mm); acelerômetro de Pos 8 a ~202 mm do apoio **direito** do
+  aberto (k ≈ 0,268 mm/px se o vão fosse 840 mm; com k calibrado pela altura, 0,245–0,256 mm/px, o vão medido dá 767–802 mm, compatível com 760 mm — D-125); acelerômetro de Pos 8 a ~202 mm do apoio **direito** do
   vídeo; o de Pos 17 a ~4 mm à esquerda do meio do vão. Os números batem com **polegadas a partir do
   apoio direito do vídeo** (8 in = 203 mm; 17 in = 432 mm), não com centímetros — **confirmado
   pelo usuário** (2026-11-30). A qualificação, de outra sessão, dá Pos 8 em x = 700 mm.
@@ -136,4 +136,25 @@ parceiro:** frequência do shaker no dia 2 e fps efetivo da Basler.
 - f₁ pela FRF no ponto de excitação (ruído branco, só cabeça de impedância): 21,94–21,97 Hz
   (C1315–C1317). Viga sem defeito na mesma configuração: 21,48–21,52 Hz (07/07 e 09/07) — 2 % abaixo,
   o contrário do esperado de um dano: algo mudou entre as sessões.
+
+## FRFs com acelerômetro móvel (leitura rápida, 2026-12-02)
+
+Pico de |H1| na faixa de 15–30 Hz, sem ajuste de curva (linhas de 0,125 Hz), viga com defeito,
+ruído branco, 4k_120fps:
+
+| Configuração | f₁ no pico (Hz) | |H| no ponto de excitação no pico |
+|---|---|---|
+| Só cabeça de impedância (C1315–C1317) | 22,00 | 71–80 |
+| + acelerômetro magnético em Pos 17, aberto (C1298–C1300) | 19,9–20,0 | 42–50 |
+| + acelerômetro em Pos 8, aberto (C1309–C1311) | 20,25–20,4 | 8,1–8,5 |
+| + acelerômetro em Pos 17, zoom (C1328–C1330) | 20,6–21,1 | 9,1–9,9 |
+
+- O acelerômetro magnético baixa f₁ em 7–10 % (massa adicionada), e cada posição é uma estrutura
+  diferente: formas de tomadas diferentes não podem ser combinadas diretamente (acelerômetro móvel).
+- A parte imaginária de H(acel2, força) no pico troca de sinal entre tomadas, e |H| no ponto de
+  excitação varia ~10× entre sessões: o pico é mais fino que a linha de 0,125 Hz, então o valor
+  no pico não serve; seria preciso ajuste de curva (ex.: *circle fit*) e conferir a calibração
+  do canal acel2 antes de extrair forma modal das FRFs.
+- Posição do ponto de excitação (shaker) ao longo do vão: **não registrada aqui** — perguntar.
+- Script da leitura: rascunho fora do repo (parser de registros UFF 58, pico em 15–30 Hz).
 
